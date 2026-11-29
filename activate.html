@@ -15,7 +15,7 @@
       <div class="recovery-heading">
         <span class="recovery-kicker">STAFF PASSWORD</span>
         <h1>Set or reset your password</h1>
-        <p>Staff sign in normally with the password they already have. Use this page only when you need to set a new one.</p>
+        <p>This is where a staff password is set. Use it if you have never been given one, or if you have forgotten yours.</p>
       </div>
       <div class="code-help">
         <strong>What you need</strong>
@@ -25,9 +25,9 @@
       <form id="recoveryCodeForm" class="recovery-form">
         <label>Staff email<input id="recoveryLogin" autocomplete="email" type="email" required maxlength="254" placeholder="name@waytosuccessschools.com"></label>
         <label>Shared WTS teacher code<input id="recoveryTeacherCode" autocomplete="off" spellcheck="false" required maxlength="64" placeholder="WTS…"></label>
-        <label class="password-field">New password<div class="password-input-wrap"><input id="recoveryPassword" type="password" autocomplete="new-password" required minlength="10" maxlength="512"><button type="button" class="password-toggle" data-password-toggle="recoveryPassword">Show password</button></div></label>
-        <label class="password-field">Confirm password<div class="password-input-wrap"><input id="recoveryPasswordConfirm" type="password" autocomplete="new-password" required minlength="10" maxlength="512"><button type="button" class="password-toggle" data-password-toggle="recoveryPasswordConfirm">Show password</button></div></label>
-        <p class="form-help">Use at least 10 characters with an uppercase letter, lowercase letter and number.</p>
+        <label class="password-field">New password<div class="password-input-wrap"><input id="recoveryPassword" type="password" autocomplete="new-password" required minlength="7" maxlength="512"><button type="button" class="password-toggle" data-password-toggle="recoveryPassword">Show password</button></div></label>
+        <label class="password-field">Confirm password<div class="password-input-wrap"><input id="recoveryPasswordConfirm" type="password" autocomplete="new-password" required minlength="7" maxlength="512"><button type="button" class="password-toggle" data-password-toggle="recoveryPasswordConfirm">Show password</button></div></label>
+        <p class="form-help">Use at least 7 characters. Any letters, numbers or symbols will do.</p>
         <button class="primary full" type="submit" id="recoveryCodeButton">Save password</button>
       </form>
 

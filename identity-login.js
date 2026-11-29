@@ -139,7 +139,7 @@
       ACCOUNT_TEMPORARILY_LOCKED: "Too many failed attempts. Try again later or ask management to unlock the account.",
       PORTAL_ACCESS_NOT_GRANTED: "Central Registry management access has not been granted to this staff account.",
       MANAGEMENT_ACCESS_DENIED: "Central Registry management permission has not been granted to this staff account.",
-      PASSWORD_REQUIREMENTS_NOT_MET: "New password must be at least 10 characters and contain uppercase, lowercase and a number.",
+      PASSWORD_REQUIREMENTS_NOT_MET: "New password must be at least 7 characters. Any letters, numbers or symbols will do.",
       PASSWORD_MISMATCH: "The new passwords do not match.",
        CENTRAL_SESSION_SERVICE_UNAVAILABLE: "The secure Registry session could not be created. Try again.",
        CENTRAL_REGISTRY_ACCESS_NOT_GRANTED: "Central Registry management access has not been granted to this staff account.",

@@ -87,17 +87,17 @@
   function friendly(code) {
     return ({
       INVALID_LOGIN: "Invalid staff number, email or password.",
-      ACCOUNT_NOT_ACTIVE: "Your staff account is not active.",
+      ACCOUNT_NOT_ACTIVE: "No password is set on this account yet, so an old one will not work. Use Forgot or set password below with your staff email and the shared code, then sign in.",
       ACCOUNT_TEMPORARILY_LOCKED: "Too many failed attempts. Ask management to unlock the account or try again later.",
       PORTAL_ACCESS_NOT_GRANTED: "Staff self-service access is not active.",
-      PASSWORD_REQUIREMENTS_NOT_MET: "Use at least 10 characters with uppercase, lowercase and a number.",
+      PASSWORD_REQUIREMENTS_NOT_MET: "Use at least 7 characters. Any letters, numbers or symbols will do.",
       PASSWORD_MISMATCH: "The new passwords do not match.",
       PHOTOGRAPH_INVALID: "Choose a smaller photograph.",
       STAFF_SESSION_SERVICE_UNAVAILABLE: "The secure staff session could not be created. Try again.",
     })[code] || String(code || "Request failed.").replaceAll("_", " ");
   }
 
-  function openPasswordDialog({ currentValue = "", showCurrent = true, title = "Change password", intro = "Use at least 10 characters with uppercase, lowercase and a number.", required = false } = {}) {
+  function openPasswordDialog({ currentValue = "", showCurrent = true, title = "Change password", intro = "Use at least 7 characters. Any letters, numbers or symbols will do.", required = false } = {}) {
     const dialog = $("#passwordDialog");
     const form = $("#passwordForm");
     const currentInput = $("#currentPassword");

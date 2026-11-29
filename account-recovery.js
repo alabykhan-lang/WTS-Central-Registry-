@@ -22,7 +22,7 @@
       SHARED_TEACHER_CODE_REQUIRED: 'Enter your staff email and the shared WTS teacher code.',
       SHARED_TEACHER_CODE_INVALID: 'That email and teacher code did not match an active teacher record.',
       PASSWORD_CONFIRMATION_REQUIRED: 'Enter the new password twice, matching.',
-      PASSWORD_REQUIREMENTS_NOT_MET: 'Use at least 10 characters with an uppercase letter, lowercase letter and number.',
+      PASSWORD_REQUIREMENTS_NOT_MET: 'Use at least 7 characters. Any letters, numbers or symbols will do.',
       RECOVERY_TOKEN_REQUIRED: 'That link is incomplete. Use the teacher code instead.',
       RECOVERY_TOKEN_INVALID: 'That reset link is not valid. Use the teacher code instead.',
       RECOVERY_TOKEN_EXPIRED: 'That reset link has expired. Use the teacher code instead.',

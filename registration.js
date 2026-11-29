@@ -10,7 +10,7 @@
       FULL_NAME_REQUIRED: 'Enter your full name.',
       VALID_EMAIL_REQUIRED: 'Enter a valid email address.',
       PHONE_REQUIRED: 'Enter a phone number.',
-      PASSWORD_REQUIREMENTS_NOT_MET: 'Use at least 10 characters with uppercase, lowercase and a number.',
+      PASSWORD_REQUIREMENTS_NOT_MET: 'Use at least 7 characters. Any letters, numbers or symbols will do.',
       PASSWORD_CONFIRMATION_REQUIRED: 'The passwords do not match.',
       PHOTOGRAPH_INVALID: 'Choose a smaller photograph.',
       WHATSAPP_NUMBER_INVALID: 'Check the WhatsApp number.',
