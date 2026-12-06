@@ -40,7 +40,25 @@ html.sso-requested body.locked #loginForm > .staff-registration-cta { display: n
 #staffDirectoryDetails .table-wrap{overflow-x:auto}
 #staffRows tr.clickable-row{cursor:pointer}
 #staffRows tr.clickable-row:hover{background:#f3f8fb}
-:root { --wts-bar-h: 46px; }
+:root {
+  --wts-bar-h: 46px;
+  --wts-safe-top: env(safe-area-inset-top, 0px);
+  --wts-safe-bottom: env(safe-area-inset-bottom, 0px);
+}
+html.wts-android-webview {
+  --wts-safe-top: max(28px, env(safe-area-inset-top, 0px));
+  --wts-safe-bottom: max(48px, env(safe-area-inset-bottom, 0px));
+}
+.wts-status-strip {
+  position: fixed;
+  inset: 0 0 auto;
+  height: var(--wts-safe-top);
+  background: #092746;
+  z-index: 2147483647;
+  pointer-events: none;
+}
+body { padding-top: var(--wts-safe-top); }
+.registry-header { top: var(--wts-safe-top) !important; }
 .wts-global-portal-nav {
   position: fixed;
   bottom: 0;
@@ -61,7 +79,8 @@ html.sso-requested body.locked #loginForm > .staff-registration-cta { display: n
    which stretched this fixed bar over the whole screen (blank registry on phones). */
 nav.wts-global-portal-nav {
   top: auto !important;
-  height: var(--wts-bar-h) !important;
+  height: calc(var(--wts-bar-h) + var(--wts-safe-bottom)) !important;
+  padding-bottom: var(--wts-safe-bottom);
   display: flex !important;
   grid-template-columns: none !important;
 }
@@ -86,7 +105,7 @@ body {
    same way the Result Portal does, so page content must clear both. */
 body,
 body:not(.locked) {
-  padding-bottom: calc(var(--wts-bar-h) + 12px) !important;
+  padding-bottom: calc(var(--wts-bar-h) + var(--wts-safe-bottom) + 12px) !important;
 }
 .registry-sidebar {
   padding-bottom: calc(var(--wts-bar-h) + 32px) !important;
@@ -101,7 +120,7 @@ body:not(.locked) {
     position: fixed;
     left: 0;
     right: 0;
-    bottom: var(--wts-bar-h);
+    bottom: calc(var(--wts-bar-h) + var(--wts-safe-bottom));
     /* the legacy mobile sheet sets nav{display:grid;height:100%} — neutralise it */
     height: auto !important;
     grid-template-columns: none !important;
@@ -131,7 +150,7 @@ body:not(.locked) {
     background: rgba(214,168,79,.16);
   }
   body:not(.locked) {
-    padding-bottom: calc(var(--wts-bar-h) + 56px) !important;
+    padding-bottom: calc(var(--wts-bar-h) + var(--wts-safe-bottom) + 56px) !important;
   }
   .registry-sidebar {
     height: 100vh !important;
@@ -141,4 +160,8 @@ body:not(.locked) {
   .registry-main {
     padding-bottom: 28px !important;
   }
+}
+@media print {
+  .wts-status-strip, .wts-global-portal-nav, .registry-module-nav { display: none !important; }
+  body { padding: 0 !important; }
 }
