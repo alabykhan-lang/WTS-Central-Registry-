@@ -38,18 +38,20 @@ jobs:
           node --check staff-portal.js
           grep -Fq '<h1>Central Registry</h1>' index.html
           grep -q 'class="locked"' index.html
-          grep -q 'Staff Profile Login' staff.html
-          grep -q 'school_staff_self_service_api' staff-portal.js
-          grep -q 'school_identity_portal_login' staff-portal.js
-          grep -q 'school_registry_admin_read_api' records.js
-          grep -q 'school_registry_student_write_api' records.js
-          grep -q 'school_registry_staff_write_api' records.js
-          grep -q 'school_registry_guardian_write_api' records.js
-          grep -q 'school_portal_access_admin_read_api' access.js
-          grep -q 'school_portal_access_admin_write_api' access.js
-          grep -q 'school_identity_portal_login' identity-login.js
-          grep -q 'school_identity_admin_read_api' identity-admin.js
-          grep -q 'school_identity_admin_write_api' identity-admin.js
+          grep -Fq '<h1>Workspace sign-in</h1>' staff.html
+          # Match the current browser request paths and operations, not retired RPC names.
+          grep -Fq '/api/staff-portal' staff-portal.js
+          grep -Fq '/api/staff-session' staff-portal.js
+          grep -Fq '/api/registry-records' core.js
+          grep -Fq 'registryRequest("adminRead"' records.js
+          grep -Fq 'registryRequest("studentWrite"' records.js
+          grep -Fq 'registryRequest("staffWrite"' records.js
+          grep -Fq 'registryRequest("guardianWrite"' records.js
+          grep -Fq 'secureManagement("scopeRead"' access.js
+          grep -Fq 'secureManagement("accessWrite"' access.js
+          grep -Fq '/api/registry-session' identity-login.js
+          grep -Fq '/api/registry-management' identity-admin.js
+          grep -Fq 'operation: "identityRead"' identity-admin.js
           grep -q 'photoCamera' records.js
           grep -q 'photoGallery' records.js
           grep -q 'window.WTSRecords.staffForm' records.js
