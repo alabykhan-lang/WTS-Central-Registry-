@@ -58,4 +58,7 @@ jobs:
           grep -q 'whatsapp_opt_in_source' bootstrap.js
           grep -q 'ADMIN_SESSION_EXPIRED' supabase/migrations/20260716033124_central_registry_security_phase1.sql
           if grep -q 'public-live.js' index.html; then echo 'Public live loader must not be used'; exit 1; fi
-          if grep -RIn -E 'SUPABASE_SERVICE_ROLE_KEY|service_role_key|sb_secret_' . --exclude-dir=.git --exclude-dir=.github; then exit 1; fi
+          # Server code reads private keys from environment variables; browser files must not.
+          if grep -RIl -E 'SUPABASE_SERVICE_ROLE_KEY|service_role_key' . --exclude-dir=.git --exclude-dir=.github --exclude-dir=api --exclude-dir=lib; then exit 1; fi
+          # Report filenames only so a detected secret is never printed in the log.
+          if grep -RIl 'sb_secret_' . --exclude-dir=.git --exclude-dir=.github; then exit 1; fi
