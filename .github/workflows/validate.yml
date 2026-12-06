@@ -36,7 +36,7 @@ jobs:
           node --check identity-login.js
           node --check identity-admin.js
           node --check staff-portal.js
-          grep -q 'Central Registry Login' index.html
+          grep -Fq '<h1>Central Registry</h1>' index.html
           grep -q 'class="locked"' index.html
           grep -q 'Staff Profile Login' staff.html
           grep -q 'school_staff_self_service_api' staff-portal.js
