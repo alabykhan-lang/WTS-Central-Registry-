@@ -24,22 +24,33 @@ html.pintro-lock{overflow:hidden}
 .portalIntro{position:fixed;inset:0;z-index:99999;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1.4rem;background:radial-gradient(120% 90% at 50% 20%,#0d2a4d 0%,#071527 55%,#030b16 100%);cursor:pointer;overflow:hidden;perspective:1100px}
 .portalIntro__scene{position:relative;width:190px;height:190px;transform-style:preserve-3d;will-change:transform}
 .portalIntro__badge{position:absolute;inset:0;border-radius:50%;background:linear-gradient(150deg,#f8fbff,#cfe0f2 60%,#9fbcd8);box-shadow:0 24px 60px rgba(2,12,26,.55),0 0 0 1px rgba(255,255,255,.35) inset;display:flex;align-items:center;justify-content:center;will-change:transform,opacity}
-.portalIntro__badge img{width:74%;height:74%;object-fit:contain;border-radius:50%}
+.portalIntro__badge svg{width:78%;height:78%;filter:drop-shadow(0 10px 9px rgba(7,21,39,.22))}
+.portalIntro{bottom:calc(var(--wts-bar-h) + var(--wts-safe-bottom))}
 .portalIntro__ring{position:absolute;inset:-26px;border-radius:50%;border:2px solid rgba(120,190,255,.5);opacity:.8}
 .portalIntro__ring--second{inset:-48px;border-color:rgba(120,190,255,.22);opacity:.5}
-.portalIntro__wordmark{display:flex;gap:.45em;font-size:clamp(1.5rem,6vw,2.4rem);font-weight:800;color:#eef6ff}
+.portalIntro__wordmark{display:flex;justify-content:center;flex-wrap:wrap;gap:.3em;font-size:clamp(1.5rem,6vw,2.4rem);font-weight:800;color:#eef6ff;text-align:center;padding:0 18px}
 .portalIntro__word{display:inline-block;opacity:0;will-change:transform,opacity;text-shadow:0 2px 24px rgba(96,180,255,.4)}
-.portalIntro__sub{margin:0;color:#8fbede;font-size:.95rem;letter-spacing:.18em;text-transform:uppercase;opacity:0}
+.portalIntro__sub{margin:0;padding:0 24px;color:#8fbede;font-size:clamp(.65rem,2.7vw,.95rem);letter-spacing:.12em;line-height:1.8;text-transform:uppercase;text-align:center;opacity:0}
 .portalIntro__skip{position:absolute;right:18px;bottom:16px;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.25);color:#cfe4f6;padding:.45rem 1.1rem;border-radius:999px;font-size:.85rem}
 </style>
-<div class="portalIntro" id="portalIntro" role="presentation">
+<div class="portalIntro" id="portalIntro" role="presentation" data-module="registry">
   <div class="portalIntro__scene" id="pintroScene">
     <div class="portalIntro__ring" id="pintroRing1"></div>
     <div class="portalIntro__ring portalIntro__ring--second" id="pintroRing2"></div>
-    <div class="portalIntro__badge" id="pintroBadge"><img src="/public-school-logo.webp" alt=""></div>
+    <div class="portalIntro__badge" id="pintroBadge">
+      <svg viewBox="0 0 160 160" fill="none" aria-hidden="true">
+        <path d="M19 45a9 9 0 0 1 9-9h35l12 13h58a9 9 0 0 1 9 9v68H19Z" fill="#507597"/>
+        <rect x="39" y="20" width="82" height="104" rx="9" fill="#f8fbff" stroke="#507597" stroke-width="3"/>
+        <circle cx="63" cy="48" r="11" fill="#168775"/>
+        <path d="M47 76c0-18 32-18 32 0" fill="#168775"/>
+        <path d="M88 43h19M88 54h14M52 91h54M52 103h38" stroke="#507597" stroke-width="5" stroke-linecap="round"/>
+        <path d="M15 99a8 8 0 0 1 8-8h114a8 8 0 0 1 8 8l-7 34H22Z" fill="#168775" stroke="#d5f5eb" stroke-width="3"/>
+        <path d="M67 111h27" stroke="#d5f5eb" stroke-width="5" stroke-linecap="round"/>
+      </svg>
+    </div>
   </div>
-  <div class="portalIntro__wordmark"><span class="portalIntro__word" id="pintroW1">Way</span> <span class="portalIntro__word" id="pintroW2">to</span> <span class="portalIntro__word" id="pintroW3">Success</span></div>
-  <p class="portalIntro__sub" id="pintroSub">Standard Schools &middot; Ejigbo</p>
+  <div class="portalIntro__wordmark"><span class="portalIntro__word" id="pintroW1">Central</span> <span class="portalIntro__word" id="pintroW2">Registry</span></div>
+  <p class="portalIntro__sub" id="pintroSub">Student records &middot; Roster &middot; Registration<br>Way to Success &middot; Ejigbo</p>
   <button class="portalIntro__skip" type="button" id="pintroSkip">Skip</button>
 </div>
 <script>
@@ -48,7 +59,7 @@ html.pintro-lock{overflow:hidden}
   document.documentElement.classList.add('pintro-lock');
   var badge=document.getElementById('pintroBadge'),scene=document.getElementById('pintroScene');
   var rings=[document.getElementById('pintroRing1'),document.getElementById('pintroRing2')];
-  var words=[document.getElementById('pintroW1'),document.getElementById('pintroW2'),document.getElementById('pintroW3')];
+  var words=[document.getElementById('pintroW1'),document.getElementById('pintroW2')];
   var sub=document.getElementById('pintroSub');
   var DUR=5200,FULL=DUR+800,skipped=false,started=null;
   function ease(t){return 1-Math.pow(1-t,3);}
@@ -153,4 +164,3 @@ html.pintro-lock{overflow:hidden}
   <script type="module" src="/registry/app.js"></script>
 </body>
 </html>
-
