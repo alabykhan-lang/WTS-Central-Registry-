@@ -1,8 +1,8 @@
 'use strict';
 
-import { registryRequest } from './api-client.js?v=20261019a';
-import { state, hasCapability } from './state.js?v=20261019a';
-import { $, esc, labelClass, formatDate, setText } from './format.js?v=20261019a';
+import { registryRequest } from './api-client.js?v=20261209b';
+import { state, hasCapability } from './state.js?v=20261209b';
+import { $, esc, labelClass, formatDate, setText } from './format.js?v=20261209b';
 
 async function read(action, payload = {}) {
   const key = `${action}:${JSON.stringify(payload)}`;
@@ -108,7 +108,10 @@ export async function loadStudents() {
   const status = $('#studentStatus');
   const searchButton = $('#studentSearchButton');
   const searchVal = search?.value?.trim() || '';
-  const hasQuery = Boolean(classKey || searchVal);
+  const canReadStudents = hasCapability('students.school.read')
+    || hasCapability('students.stage.read')
+    || hasCapability('students.class.read');
+  const hasQuery = Boolean(classKey || searchVal || canReadStudents);
   [search, status, searchButton].forEach((node) => { if (node) node.disabled = false; });
   const pNode = $('#studentPrompt'); if (pNode) pNode.hidden = Boolean(hasQuery);
   const rNode = $('#studentResults'); if (rNode) rNode.hidden = !hasQuery;
@@ -118,9 +121,6 @@ export async function loadStudents() {
   const canEdit = (student) => canManageSchool || (hasCapability('students.class.manage') && classScopes.includes(student.class_key));
   const canProfile = (student) => canEdit(student) || hasCapability('portfolio.manage');
   const nNode = $('#newStudentButton'); if (nNode) nNode.hidden = !(canManageSchool || (hasCapability('students.class.manage') && classScopes.length));
-  if (!classKey && !searchVal) {
-    if (!classKey) return;
-  }
   const payload = { search: searchVal, classKey, status: status?.value ?? 'active' };
   const data = await read('students', payload);
   const emptyNode = $('#studentEmpty');

@@ -1,9 +1,9 @@
 'use strict';
 
-import { sessionRequest, getSession, registryRequest, uploadSignature, uploadPhoto, profileRequest } from './api-client.js?v=20261019a';
-import { state, resetCache, hasCapability, scopeText } from './state.js?v=20261019a';
-import { $, $$, esc, requestId, toast } from './format.js?v=20261019a';
-import * as pages from './pages.js?v=20261019a';
+import { sessionRequest, getSession, registryRequest, uploadSignature, uploadPhoto, profileRequest } from './api-client.js?v=20261209b';
+import { state, resetCache, hasCapability, scopeText } from './state.js?v=20261209b';
+import { $, $$, esc, requestId, toast } from './format.js?v=20261209b';
+import * as pages from './pages.js?v=20261209b';
 
 const titles={dashboard:'Dashboard',students:'Students',staff:'Staff',allocations:'Class / Subject Allocation',calendar:'Academic Calendar'};
 let pendingAllocationEnd=null;
