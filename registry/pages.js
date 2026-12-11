@@ -326,6 +326,8 @@ export function renderSelectedResponsibilities(classKey) {
 export function printResponsibilities(type) {
   const sheet = $('#allocationRows');
   if (!sheet?.dataset.classKey) return;
+  const label = type === 'subjects' ? 'subject teachers' : 'class responsibility';
+  if (!window.confirm(`Print ${label} for the selected class?`)) return;
   document.body.dataset.printResponsibility = type;
   window.print();
   delete document.body.dataset.printResponsibility;
