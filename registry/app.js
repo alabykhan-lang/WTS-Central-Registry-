@@ -3,11 +3,22 @@
 import { sessionRequest, getSession, registryRequest, uploadSignature, uploadPhoto, profileRequest } from './api-client.js?v=20261209b';
 import { state, resetCache, hasCapability, scopeText } from './state.js?v=20261209b';
 import { $, $$, esc, requestId, toast } from './format.js?v=20261209b';
-import * as pages from './pages.js?v=20261209b';
+import * as pages from './pages.js?v=20261211-batch2';
+import { studentClassLabel } from './student-display.js?v=20261211-batch2';
 
 const titles={dashboard:'Dashboard',students:'Students',staff:'Staff',allocations:'Class / Subject Allocation',calendar:'Academic Calendar'};
 let pendingAllocationEnd=null;
 let activeProfile=null;
+let profileRequestVersion=0;
+function closeProfileDialog(){profileRequestVersion++;activeProfile=null;$('#profileDialog').close();}
+
+// Missing projection keys are unavailable, not evidence of missing school data.
+function profileRecordedValue(record,key){
+  if(!record || !Object.prototype.hasOwnProperty.call(record,key))return 'Unavailable';
+  const value=record[key];
+  if(value===null || value===undefined || String(value).trim()==='')return 'Not recorded';
+  return String(value);
+}
 
 const SSO_TRANSACTION_KEY='wts_central_registry_pkce_transaction';
 const SSO_RECOVERY_KEY='wts_central_registry_sso_recovery';
@@ -167,11 +178,11 @@ function openStudentDialog(student={},mode='edit') {
 }
 function openStudentArchiveDialog(student) {
   const dialog=$('#recordDialog');$('#dialogTitle').textContent='Archive student';$('#dialogError').textContent='';
-  $('#dialogBody').innerHTML=`<p class="full muted">${esc(student.name || 'Student')} · ${esc(student.admno || student.class_key || '')}</p><label>Lifecycle status<select name="lifecycleStatus" required><option value="archived">Archived</option><option value="graduated">Graduated</option><option value="transferred">Transferred</option><option value="withdrawn">Withdrawn</option><option value="suspended">Suspended</option></select></label>`;
+  $('#dialogBody').innerHTML=`<p class="full muted">${esc(student.name || 'Student')} · ${esc(student.admno || studentClassLabel(student.class_key,student.class_label) || '')}</p><label>Lifecycle status<select name="lifecycleStatus" required><option value="archived">Archived</option><option value="graduated">Graduated</option><option value="transferred">Transferred</option><option value="withdrawn">Withdrawn</option><option value="suspended">Suspended</option></select></label>`;
   $('#recordForm').onsubmit=async(event)=>{if(event.submitter?.value === 'cancel') { dialog.close(); return; } event.preventDefault();const values=Object.fromEntries(new FormData(event.currentTarget).entries());try{await write('students.archive',{studentId:student.id,lifecycleStatus:values.lifecycleStatus});dialog.close();}catch(error){$('#dialogError').textContent=error.code || error.message;}};dialog.showModal();
 }
-async function pagesLoadClasses(select,value){try{const data=await registryRequest('read','catalog',{});(data.classes||[]).filter((item)=>item.is_active && !item.class_key.includes('::')).forEach((item)=>select.append(new Option(item.display_name || item.class_key,item.class_key)));select.value=value || ''; }catch(error){showError(error);}}
-async function handleStudentAction(event){const button=event.target.closest('[data-student-action]');if(!button)return;const id=button.dataset.studentId;const data=await registryRequest('read','student',{studentId:id});const student=data.students?.[0];if(!student)return;if(button.dataset.studentAction==='profile'){await openProfileDialog('student',id);return;}if(button.dataset.studentAction==='archive'){openStudentArchiveDialog(student);return;}const guardianData=await registryRequest('read','guardians',{studentId:id}).catch(()=>({guardians:[]}));const guardian=(guardianData.guardians||[]).find((item)=>item.isPrimary) || guardianData.guardians?.[0];openStudentDialog({...student,guardian},button.dataset.studentAction==='restore'?'restore':'edit');}
+async function pagesLoadClasses(select,value){try{const data=await registryRequest('read','catalog',{});(data.classes||[]).filter((item)=>item.is_active && !item.class_key.includes('::')).forEach((item)=>select.append(new Option(studentClassLabel(item.class_key,item.display_name),item.class_key)));select.value=value || ''; }catch(error){showError(error);}}
+async function handleStudentAction(event){const button=event.target.closest('[data-student-action]');if(!button)return;const id=button.dataset.studentId;if(button.dataset.studentAction==='profile'){await openProfileDialog('student',id);return;}const data=await registryRequest('read','student',{studentId:id});const student=data.students?.[0];if(!student)return;if(button.dataset.studentAction==='archive'){openStudentArchiveDialog(student);return;}const guardianData=await registryRequest('read','guardians',{studentId:id}).catch(()=>({guardians:[]}));const guardian=(guardianData.guardians||[]).find((item)=>item.isPrimary) || guardianData.guardians?.[0];openStudentDialog({...student,guardian},button.dataset.studentAction==='restore'?'restore':'edit');}
 async function handleStaffAction(event){const button=event.target.closest('[data-staff-action="profile"]');if(!button)return;await openProfileDialog('staff',button.dataset.staffId);}
 
 function profileDepartment(classKey, value){const match=String(classKey||'').match(/^ss[23](?:-(arts|science|business|general))?$/);return value || (match && match[1] !== 'general' ? match[1] : '');}
@@ -194,8 +205,9 @@ function profileRow(text, detail, actions=[]){const node=document.createElement(
 function renderProfileDialog(){
   const target=$('#profileDialogBody');const profile=activeProfile?.profile || {};const type=activeProfile?.targetType;const canManage=hasCapability('portfolio.manage');const senior=type==='student' && /^ss[123](?:-(arts|science|business|general))?$/.test(String(profile.class_key||''));const departmentEligible=type==='student' && /^ss[23](?:-(arts|science|business|general))?$/.test(String(profile.class_key||''));
   if(!target)return;
-  const title=profile.full_name || profile.name || 'Profile';$('#profileDialogTitle').textContent=title;$('#profileDialogIntro').textContent=type==='student'?`${profile.admno || 'Student'} · ${profile.class_label || profile.class_key || ''}`:`${profile.staff_number || 'Staff record'} · ${profile.designation || 'Staff profile'}`;
-  let html=`<div class="profile-summary-grid"><div><span>Full name</span><strong>${esc(profile.full_name || profile.name || '—')}</strong></div><div><span>${type==='student'?'Class':'Staff number'}</span><strong>${esc(type==='student'?(profile.class_label || profile.class_key || '—'):(profile.staff_number || '—'))}</strong></div>${type==='student'?`<div><span>Permanent number</span><strong>${esc(profile.admno || 'Pending')}</strong></div>`:`<div><span>Employment</span><strong>${esc(profile.employment_status || 'Active')}</strong></div>`}</div>`;
+  const title=profile.full_name || profile.name || 'Profile';$('#profileDialogTitle').textContent=title;$('#profileDialogIntro').textContent=type==='student'?`${profile.admno || 'Student'} · ${studentClassLabel(profile.class_key,profile.class_label || '')}`:`${profile.staff_number || 'Staff record'} · ${profile.designation || 'Staff profile'}`;
+  let html=`<div class="profile-summary-grid"><div><span>Full name</span><strong>${esc(profile.full_name || profile.name || '—')}</strong></div><div><span>${type==='student'?'Class':'Staff number'}</span><strong>${esc(type==='student'?(studentClassLabel(profile.class_key,profile.class_label || '—')):(profile.staff_number || '—'))}</strong></div>${type==='student'?`<div><span>Permanent number</span><strong>${esc(profileRecordedValue(profile,'admno'))}</strong></div><div><span>Date of birth</span><strong>${esc(profileRecordedValue(profile,'date_of_birth'))}</strong></div><div><span>Gender</span><strong>${esc(profileRecordedValue(profile,'gender'))}</strong></div>`:`<div><span>Employment</span><strong>${esc(profile.employment_status || 'Active')}</strong></div>`}</div>`;
+  if(type==='student')html+='<p class="muted small">Not recorded means the returned field is empty. Unavailable means the profile service did not return that field; it does not confirm missing school data.</p>';
   if(type==='student')html+=`<section class="profile-section"><div class="section-head"><div><p class="panelEyebrow">CONTACT</p><h3>Parents / guardians</h3><p class="muted small">Numbers come from the guardian record. Update them from the Students list.</p></div></div><div id="profileGuardianList"><div class="empty">Loading guardian details…</div></div></section>`;
   if(departmentEligible)html+=`<section class="profile-section"><div class="section-head"><div><p class="panelEyebrow">ACADEMIC STREAM</p><h3>Department</h3><p class="muted small">Select the senior-secondary department for this student.</p></div></div><form id="profileDepartmentForm" class="inline-form"><label>Department<select id="profileDepartment" required><option value="">Select department</option><option value="arts">Arts</option><option value="science">Science</option><option value="business">Business</option></select></label><button class="primary" type="submit">Save department</button></form></section>`;
   if(canManage && type==='staff')html+=`<section class="profile-section"><div class="section-head"><div><p class="panelEyebrow">MANAGEMENT ONLY</p><h3>Custom portfolios</h3><p class="muted small">Create a school portfolio attached to this profile. A visible name never grants access by itself; choose an approved access template when a staff member needs a defined school scope.</p></div></div><div id="profilePortfolioList" class="profile-portfolio-list"></div><form id="profileCustomPortfolioForm" class="form-grid profile-custom-form"><label>Portfolio name<input id="profileCustomPortfolioName" maxlength="120" required placeholder="e.g. Examination Coordinator"></label><label class="full">Description<textarea id="profileCustomPortfolioDescription" maxlength="500" rows="3" placeholder="Optional management description"></textarea></label>${type==='staff'?`<label class="full">Access template<select id="profileCustomPortfolioTemplate">${accessTemplateOptions()}</select><small class="muted">Templates are limited to approved school roles; technical authority is never assignable here.</small></label>`:''}<button class="primary" type="submit">Create custom portfolio</button></form></section>`;
@@ -274,25 +286,58 @@ if(list){const assignments=activeProfile.portfolios||[];if(!assignments.length){
 }
 async function loadProfileGuardians(studentId){
   const box=$('#profileGuardianList');
-  if(!box)return;
+  const owner=activeProfile;
+  const requestVersion=profileRequestVersion;
+  const stale=()=>activeProfile!==owner || requestVersion!==profileRequestVersion || owner?.targetType!=='student' || owner.targetId!==studentId || $('#profileGuardianList')!==box;
+  if(!box || stale())return;
   try{
     const data=await registryRequest('read','guardians',{studentId});
-    const rows=data.guardians || [];
-    if(!rows.length){box.innerHTML='<div class="empty profile-info-note">No parent or guardian number recorded yet.</div>';return;}
+    if(stale())return;
+    if(!Array.isArray(data.guardians))throw new Error('Guardian response unavailable');
+    const rows=data.guardians;
+    if(!rows.length){box.innerHTML='<div class="empty profile-info-note">No parent or guardian record has been recorded for this student.</div>';return;}
     box.innerHTML=rows.map((g)=>{
-      const name=g.fullName || g.full_name || 'Guardian';
-      const rel=g.relationship || 'Guardian';
-      const phone=g.primaryPhone || g.primary_phone || '';
-      const wa=g.whatsappPhone || g.whatsapp_phone || '';
-      const meta=[rel]; if(g.isPrimary || g.is_primary)meta.push('primary'); if(g.notificationConsent || g.notification_consent)meta.push('WhatsApp consent');
-      const numbers=[phone?`<span class="badge">Phone ${esc(phone)}</span>`:'',wa&&wa!==phone?`<span class="badge">WhatsApp ${esc(wa)}</span>`:''].join('');
-      return `<div class="stack-row"><div><strong>${esc(name)}</strong><small>${esc(meta.join(' · '))}</small></div><div class="row-actions">${numbers||'<span class="badge revoked">no number</span>'}</div></div>`;
+      const meta=[profileRecordedValue(g,'relationship')];
+      if(g.isPrimary===true)meta.push('primary');
+      if(g.notificationConsent===true)meta.push('WhatsApp consent');
+      if(g.status && g.status!=='active')meta.push(`status: ${g.status}`);
+      const contacts=`<span class="badge">Phone: ${esc(profileRecordedValue(g,'primaryPhone'))}</span><span class="badge">WhatsApp: ${esc(profileRecordedValue(g,'whatsappPhone'))}</span><span class="badge">Email: ${esc(profileRecordedValue(g,'email'))}</span>`;
+      return `<div class="stack-row"><div><strong>${esc(profileRecordedValue(g,'fullName'))}</strong><small>${esc(meta.join(' · '))}</small></div><div class="row-actions">${contacts}</div></div>`;
     }).join('');
   }catch(error){
+    if(stale())return;
     box.innerHTML='<div class="empty">Guardian details unavailable ('+esc(error && error.code || 'ERROR')+').</div>';
   }
 }
-async function openProfileDialog(targetType,targetId){const result=await profileRequest({action:'read',targetType,targetId});activeProfile={targetType,targetId,profile:result.profile || {},portfolios:result.portfolios || []};renderProfileDialog();const dialog=$('#profileDialog');if(dialog&&!dialog.open)dialog.showModal();}
+async function openProfileDialog(targetType,targetId){
+  const requestVersion=++profileRequestVersion;
+  // Invalidate the prior student's guardian read as soon as intent changes.
+  activeProfile=null;
+  const dialog=$('#profileDialog');
+  $('#profileDialogTitle').textContent='Loading profile…';$('#profileDialogIntro').textContent='';$('#profileDialogBody').textContent='Loading recorded details…';
+  $('#profileDialogBody').setAttribute('aria-busy','true');
+  if(dialog&&!dialog.open)dialog.showModal();
+  let result;
+  try{result=await profileRequest({action:'read',targetType,targetId});}
+  catch(error){
+    if(requestVersion!==profileRequestVersion)return;
+    $('#profileDialogTitle').textContent='Profile could not be loaded';
+    $('#profileDialogIntro').textContent='Please retry to load the recorded details.';
+    const body=$('#profileDialogBody');
+    body.setAttribute('aria-busy','false');
+    body.textContent='Profile details are unavailable. Try again.';
+    const retry=document.createElement('button');
+    retry.type='button';retry.className='ghost';retry.textContent='Retry';
+    retry.onclick=()=>{if(requestVersion!==profileRequestVersion)return;openProfileDialog(targetType,targetId).catch(showError);};
+    body.append(retry);
+    return;
+  }
+  if(requestVersion!==profileRequestVersion)return;
+  $('#profileDialogBody').setAttribute('aria-busy','false');
+  activeProfile={targetType,targetId,profile:result.profile || {},portfolios:result.portfolios || []};
+  renderProfileDialog();
+  if(dialog&&!dialog.open)dialog.showModal();
+}
 async function handleSignature(file){if(!file)return;const reader=new FileReader();reader.onload=async()=>{try{await uploadSignature(reader.result,requestId());toast('Signature uploaded','success');resetCache();await loadContext();}catch(error){showError(error);}};reader.readAsDataURL(file);}
 async function handleSelfPhoto(file){if(!file)return;try{const photo=await preparePhoto(file);$('#selfPhotoPreview').src=photo;await uploadPhoto('staff',state.context?.actor?.staffId||null,photo,requestId());toast('Profile picture updated','success');resetCache();await loadContext();}catch(error){showError(error);}}
 function reviewRegistration(registration,action){
@@ -319,11 +364,11 @@ $('#sidebarBackdrop')?.addEventListener('click',()=>{document.body.classList.rem
 document.addEventListener('keydown',(event)=>{if(event.key==='Escape'&&document.body.classList.contains('nav-open')){document.body.classList.remove('nav-open');$('#sidebarToggle')?.setAttribute('aria-expanded','false');}});
 let studentSearchTimer=null;
 $('#studentSearch')?.addEventListener('input',()=>{clearTimeout(studentSearchTimer);studentSearchTimer=setTimeout(()=>{pages.invalidate('students');pages.loadStudents().catch(showError);},250);});
-$('#studentSearchButton').addEventListener('click',()=>{pages.invalidate('students');pages.loadStudents().catch(showError);});$('#studentSearch')?.addEventListener('keydown',(event)=>{if(event.key==='Enter'){event.preventDefault();pages.invalidate('students');pages.loadStudents().catch(showError);}});$('#studentStatus').addEventListener('change',()=>{pages.invalidate('students');pages.loadStudents().catch(showError);});$('#studentClass').addEventListener('change',()=>{pages.invalidate('students');pages.loadStudents().catch(showError);});$('#studentRows').addEventListener('click',handleStudentAction);$('#newStudentButton').addEventListener('click',()=>openStudentDialog());
+$('#studentSearchButton').addEventListener('click',()=>{pages.invalidate('students');pages.loadStudents().catch(showError);});$('#studentSearch')?.addEventListener('keydown',(event)=>{if(event.key==='Enter'){event.preventDefault();pages.invalidate('students');pages.loadStudents().catch(showError);}});$('#studentStatus').addEventListener('change',()=>{pages.invalidate('students');pages.loadStudents().catch(showError);});$('#studentClass').addEventListener('change',()=>{pages.invalidate('students');pages.loadStudents().catch(showError);});$('#studentRows').addEventListener('click',(event)=>handleStudentAction(event).catch(showError));$('#newStudentButton').addEventListener('click',()=>openStudentDialog());
 $('#selfProfileForm').addEventListener('submit',async(event)=>{event.preventDefault();const payload={phone:$('#selfPhone').value.trim(),whatsappNumber:$('#selfWhatsapp').value.trim(),address:$('#selfAddress').value.trim(),emergencyContact:$('#selfEmergency').value.trim()};await write('profile.self.update',payload);});$('#selfPhotoFile').addEventListener('change',(event)=>handleSelfPhoto(event.target.files?.[0]));$('#signatureFile').addEventListener('change',(event)=>handleSignature(event.target.files?.[0]));$('#staffSearchButton').addEventListener('click',()=>{pages.invalidate('staff');pages.loadStaff().catch(showError);});
 $('#allocationRefresh').addEventListener('click',()=>{pages.invalidate('catalog');pages.invalidate('allocations');pages.loadAllocations().catch(showError);});
 $('#responsibilityClass').addEventListener('change',(event)=>pages.renderSelectedResponsibilities(event.target.value));$('#printClassResponsibilities').addEventListener('click',()=>pages.printResponsibilities('class'));$('#printSubjectResponsibilities').addEventListener('click',()=>pages.printResponsibilities('subjects'));
-$('#staffRows').addEventListener('click',handleStaffAction);$('#profileDialogClose').addEventListener('click',()=>{activeProfile=null;$('#profileDialog').close();});$('#calendarRefresh').addEventListener('click',()=>{pages.invalidate('calendar');pages.loadCalendar().catch(showError);});
+$('#staffRows').addEventListener('click',(event)=>handleStaffAction(event).catch(showError));$('#profileDialogClose').addEventListener('click',closeProfileDialog);$('#profileDialog').addEventListener('cancel',closeProfileDialog);$('#calendarRefresh').addEventListener('click',()=>{pages.invalidate('calendar');pages.loadCalendar().catch(showError);});
 
 // confirmed:$('#transitionConfirm').checked
 window.RegistryApp={write,loadRoute,reviewRegistration,endAllocation,openProfileDialog,async openStudentClass(classKey){await loadRoute('students');const select=$('#studentClass');select.value=classKey;pages.invalidate('students');await pages.loadStudents();}};

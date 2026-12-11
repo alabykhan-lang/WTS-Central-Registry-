@@ -3,6 +3,7 @@
 import { registryRequest } from './api-client.js?v=20261209b';
 import { state, hasCapability } from './state.js?v=20261209b';
 import { $, esc, labelClass, formatDate, setText } from './format.js?v=20261209b';
+import { studentClassLabel, studentMatchesClass } from './student-display.js?v=20261211-batch2';
 
 async function read(action, payload = {}) {
   const key = `${action}:${JSON.stringify(payload)}`;
@@ -97,36 +98,73 @@ export async function loadDashboard() {
   }
 }
 
-export async function loadStudents() {
-  const catalog = await read('catalog').catch(() => null);
+const STUDENT_PAGE_SIZE = 50;
+let studentRequest = 0;
+let studentPage = 1;
+let studentQuery = '';
+
+export async function loadStudents(page = 1) {
+  const request = ++studentRequest;
+  // Snapshot controls before any await; newer searches supersede this request.
   const select = $('#studentClass');
-  if (select && catalog?.classes && select.options.length <= 1) {
-    catalog.classes.filter((item) => item.is_active).forEach((item) => select.append(new Option(item.display_name || labelClass(item.class_key), item.class_key)));
-  }
   const classKey = select?.value || '';
-  const search = $('#studentSearch');
-  const status = $('#studentStatus');
-  const searchButton = $('#studentSearchButton');
-  const searchVal = search?.value?.trim() || '';
-  const canReadStudents = hasCapability('students.school.read')
-    || hasCapability('students.stage.read')
-    || hasCapability('students.class.read');
-  const hasQuery = Boolean(classKey || searchVal || canReadStudents);
-  [search, status, searchButton].forEach((node) => { if (node) node.disabled = false; });
-  const pNode = $('#studentPrompt'); if (pNode) pNode.hidden = Boolean(hasQuery);
-  const rNode = $('#studentResults'); if (rNode) rNode.hidden = !hasQuery;
-  const rows = clear('#studentRows');
+  const searchVal = $('#studentSearch')?.value?.trim() || '';
+  const statusValue = $('#studentStatus')?.value ?? 'active';
+  // SQL class filtering is exact; year choices need authorized streams too.
+  const isYearSelection = /^ss[123]$/.test(classKey);
+  const payload = { search: searchVal, classKey: isYearSelection ? '' : classKey, status: statusValue };
+  const query = JSON.stringify({ search: searchVal, classKey, status: statusValue });
+  studentPage = query === studentQuery ? Math.max(1, Number(page) || 1) : 1;
+  studentQuery = query;
+  const requestedPage = studentPage;
+  const prompt = $('#studentPrompt');
+  const results = $('#studentResults');
+  const emptyNode = $('#studentEmpty');
+  const pagination = $('#studentPagination');
+  const rows = $('#studentRows');
+  if (prompt) { prompt.hidden = false; prompt.querySelector('h3').textContent = 'Student records are loading'; }
+  if (results) { results.hidden = true; results.setAttribute('aria-busy', 'true'); }
+  if (emptyNode) emptyNode.hidden = true;
+  if (pagination) pagination.hidden = true;
   const canManageSchool = hasCapability('students.school.manage');
   const classScopes = state.context?.entitlements?.classScopes || [];
   const canEdit = (student) => canManageSchool || (hasCapability('students.class.manage') && classScopes.includes(student.class_key));
   const canProfile = (student) => canEdit(student) || hasCapability('portfolio.manage');
   const nNode = $('#newStudentButton'); if (nNode) nNode.hidden = !(canManageSchool || (hasCapability('students.class.manage') && classScopes.length));
-  const payload = { search: searchVal, classKey, status: status?.value ?? 'active' };
-  const data = await read('students', payload);
-  const emptyNode = $('#studentEmpty');
-  if (emptyNode) emptyNode.hidden = Boolean(data.students?.length);
-  if (!data.students?.length) empty(rows, 'No students found in your permitted scope.');
-  data.students.forEach((student) => {
+  try {
+    const catalog = await read('catalog').catch(() => null);
+    if (request !== studentRequest) return;
+    if (select && catalog?.classes) {
+      const existing = new Set([...select.options].map(option => option.value));
+      catalog.classes.filter(item => item.is_active !== false).forEach(item => {
+        if (!existing.has(item.class_key)) {
+          select.append(new Option(studentClassLabel(item.class_key, item.display_name), item.class_key));
+          existing.add(item.class_key);
+        }
+      });
+      [...select.options].forEach(option => { if (option.value) option.textContent = studentClassLabel(option.value, option.textContent); });
+    }
+    const data = await read('students', payload);
+    if (request !== studentRequest) return;
+    if (!Array.isArray(data.students)) throw new Error('STUDENT_RESPONSE_INVALID');
+    const seen = new Set();
+    const term = searchVal.toLocaleLowerCase();
+    // Narrow only the already-authorized response; never widen server scope.
+    const filtered = data.students.filter(student => {
+      if (!student.id || seen.has(student.id)) return false;
+      if (!studentMatchesClass(student.class_key, classKey)) return false;
+      if (term && !`${student.name || ''} ${student.admno || ''}`.toLocaleLowerCase().includes(term)) return false;
+      const lifecycle = student.lifecycle_status || (student.archived ? 'archived' : 'active');
+      if (statusValue === 'active' ? Boolean(student.archived) : statusValue && statusValue !== lifecycle && !(statusValue === 'archived' && student.archived)) return false;
+      seen.add(student.id);
+      return true;
+    });
+    filtered.sort((a, b) => String(a.name || '').localeCompare(String(b.name || '')) || String(a.id).localeCompare(String(b.id)));
+    const totalPages = Math.max(1, Math.ceil(filtered.length / STUDENT_PAGE_SIZE));
+    studentPage = Math.min(requestedPage, totalPages);
+    const start = (studentPage - 1) * STUDENT_PAGE_SIZE;
+    const fragment = document.createDocumentFragment();
+    filtered.slice(start, start + STUDENT_PAGE_SIZE).forEach(student => {
     const node = document.createElement('tr');
     
     const person = document.createElement('td');
@@ -137,7 +175,7 @@ export async function loadStudents() {
     wrap.append(avatar(student.photo, student.name), names);
     person.append(wrap);
     node.append(person);
-    node.insertAdjacentHTML('beforeend', `<td>${esc(student.class_label || labelClass(student.class_key))}</td><td>${esc(student.admno || 'Pending')}</td><td>${esc(student.guardian_count || 0)}</td><td><span class="badge ${student.archived ? 'archived' : 'active'}">${esc(student.lifecycle_status || (student.archived ? 'archived' : 'active'))}</span></td><td></td>`);
+    node.insertAdjacentHTML('beforeend', `<td>${esc(studentClassLabel(student.class_key, student.class_label))}</td><td>${esc(student.admno || 'Pending')}</td><td>${esc(student.guardian_count || 0)}</td><td><span class="badge ${student.archived ? 'archived' : 'active'}">${esc(student.lifecycle_status || (student.archived ? 'archived' : 'active'))}</span></td><td></td>`);
     if (canProfile(student)) {
       const actions = document.createElement('div');
       actions.className = 'row-actions';
@@ -168,8 +206,30 @@ export async function loadStudents() {
       }
       node.lastElementChild.append(actions);
     }
-    rows?.append(node);
-  });
+    fragment.append(node);
+    });
+    // Atomic replacement after the await, never append into an older result set.
+    rows?.replaceChildren(fragment);
+    if (prompt) prompt.hidden = true;
+    if (results) results.hidden = false;
+    if (emptyNode) { emptyNode.textContent = data.students.length >= 1000 ? 'No matching students in returned subset; more permitted pupils may exist. Please narrow search to try again.' : 'No students found in your permitted scope.'; emptyNode.hidden = filtered.length > 0; }
+    const subsetCaveat = data.students.length >= 1000 ? ' · Counts cover the returned subset only; more permitted pupils may exist.' : '';
+    setText('#studentCount', (filtered.length ? `${start + 1}–${Math.min(start + STUDENT_PAGE_SIZE, filtered.length)} of ${filtered.length} pupils · Page ${studentPage} of ${totalPages}` : '0 pupils') + subsetCaveat);
+    if (pagination) pagination.hidden = filtered.length === 0 && data.students.length < 1000;
+    const previous = $('#studentPrevious');
+    const next = $('#studentNext');
+    if (previous) { previous.disabled = studentPage <= 1; previous.onclick = () => loadStudents(studentPage - 1).catch(() => {}); }
+    if (next) { next.disabled = studentPage >= totalPages; next.onclick = () => loadStudents(studentPage + 1).catch(() => {}); }
+  } catch (error) {
+    if (request !== studentRequest) return;
+    rows?.replaceChildren();
+    if (prompt) prompt.hidden = true;
+    if (results) results.hidden = false;
+    if (emptyNode) { emptyNode.textContent = 'Student records could not be loaded. Please click Search to try again.'; emptyNode.hidden = false; }
+    throw error;
+  } finally {
+    if (request === studentRequest) results?.setAttribute('aria-busy', 'false');
+  }
 }
 
 export async function loadStaff() {

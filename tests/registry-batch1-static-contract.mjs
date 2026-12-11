@@ -20,8 +20,8 @@ test('printing confirms before print state or the print dialog; calendar keeps i
 });
 
 test('student loading placeholder honours hidden after rows are available', () => {
-  assert.match(pages, /pNode\.hidden = Boolean\(hasQuery\)/);
-  assert.match(css, /#studentPrompt\[hidden\],\s*#studentResults\[hidden\]\s*\{\s*display:\s*none\s*!important;/);
+  assert.match(pages, /prompt.hidden = true/);
+  assert.match(css, /#studentPrompt\[hidden\],[\s\S]*?#studentResults\[hidden\]\s*\{\s*display:\s*none\s*!important;/);
 });
 
 test('intro has CSS and timer fallbacks and cannot cover an unlocked page', () => {

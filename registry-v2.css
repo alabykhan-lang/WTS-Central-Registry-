@@ -1,6 +1,11 @@
 /* Luna Registry v2 shell: deliberately small, role-aware and mobile-safe. */
+.student-pagination { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:12px; padding:16px 0; }
+.student-pagination button { min-height:44px; }
+.student-pagination button:disabled { opacity:.45; cursor:default; }
 /* Author display:grid rules must not resurrect the dismissed loading state. */
 #studentPrompt[hidden],
+#studentEmpty[hidden],
+#studentPagination[hidden],
 #studentResults[hidden] {
   display: none !important;
 }
