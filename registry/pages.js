@@ -1,7 +1,7 @@
 'use strict';
 
 import { registryRequest } from './api-client.js?v=20261209b';
-import { state, hasCapability } from './state.js?v=20261209b';
+import { state, hasCapability } from './state.js?v=20261212-scopefilter';
 import { $, esc, labelClass, formatDate, setText } from './format.js?v=20261212-step1-display';
 import { studentClassLabel, studentMatchesClass } from './student-display.js?v=20261212-step1-display';
 
@@ -135,8 +135,15 @@ export async function loadStudents(page = 1) {
     const catalog = await read('catalog').catch(() => null);
     if (request !== studentRequest) return;
     if (select && catalog?.classes) {
+      const entitlements = state.context?.entitlements || {};
+      const canReadClass = (item) => hasCapability('students.school.read')
+        || (hasCapability('students.stage.read') && entitlements.stageScopes?.includes(item.stage_code))
+        || (hasCapability('students.class.read') && entitlements.classScopes?.includes(item.class_key));
+      const permittedClasses = catalog.classes.filter(item => item.is_active !== false && canReadClass(item));
+      const permittedKeys = new Set(permittedClasses.map(item => item.class_key));
+      [...select.options].forEach(option => { if (option.value && !permittedKeys.has(option.value)) option.remove(); });
       const existing = new Set([...select.options].map(option => option.value));
-      catalog.classes.filter(item => item.is_active !== false).forEach(item => {
+      permittedClasses.forEach(item => {
         if (!existing.has(item.class_key)) {
           select.append(new Option(studentClassLabel(item.class_key, item.display_name), item.class_key));
           existing.add(item.class_key);

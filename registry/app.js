@@ -1,9 +1,9 @@
 'use strict';
 
 import { sessionRequest, getSession, registryRequest, uploadSignature, uploadPhoto, profileRequest } from './api-client.js?v=20261209b';
-import { state, resetCache, hasCapability, scopeText } from './state.js?v=20261209b';
+import { state, resetCache, hasCapability, scopeText } from './state.js?v=20261212-scopefilter';
 import { $, $$, esc, requestId, toast } from './format.js?v=20261212-step1-display';
-import * as pages from './pages.js?v=20261212-step1-display';
+import * as pages from './pages.js?v=20261212-scopefilter';
 import { studentClassLabel } from './student-display.js?v=20261212-step1-display';
 
 const titles={dashboard:'Dashboard',students:'Students',staff:'Staff',allocations:'Class / Subject Allocation',calendar:'Academic Calendar'};
