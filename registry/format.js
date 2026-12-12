@@ -1,10 +1,11 @@
 'use strict';
+import { studentClassLabel } from './student-display.js?v=20261212-step1-display';
 
 export const $ = (selector, root = document) => root.querySelector(selector);
 export const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
 export function esc(value) { return String(value ?? '').replace(/[&<>'"]/g, (c) => ({ '&':'&amp;','<':'&lt;','>':'&gt;',"'":'&#39;','"':'&quot;' }[c])); }
 export function requestId() { return crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(16).slice(2)}`; }
-export function labelClass(key) { return String(key || '').replace(/-/g,' ').replace(/\b\w/g, (c) => c.toUpperCase()); }
+export function labelClass(key, fallback = '') { return studentClassLabel(key, fallback); }
 export function formatDate(value) { if (!value) return '—'; const date = new Date(value); return Number.isNaN(date.valueOf()) ? String(value) : date.toLocaleDateString(undefined,{dateStyle:'medium'}); }
 const FRIENDLY = {
   'STUDENT_ARCHIVED': 'Student successfully archived.',

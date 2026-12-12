@@ -2,8 +2,8 @@
 
 import { registryRequest } from './api-client.js?v=20261209b';
 import { state, hasCapability } from './state.js?v=20261209b';
-import { $, esc, labelClass, formatDate, setText } from './format.js?v=20261209b';
-import { studentClassLabel, studentMatchesClass } from './student-display.js?v=20261211-batch2';
+import { $, esc, labelClass, formatDate, setText } from './format.js?v=20261212-step1-display';
+import { studentClassLabel, studentMatchesClass } from './student-display.js?v=20261212-step1-display';
 
 async function read(action, payload = {}) {
   const key = `${action}:${JSON.stringify(payload)}`;
@@ -315,7 +315,7 @@ export async function loadAllocations() {
   const canManageSchool = hasCapability('allocations.school.manage');
   
   const reportSelect = $('#responsibilityClass');
-  if (reportSelect && reportSelect.options.length <= 1) (catalog.classes || []).filter((item) => item.is_active !== false).forEach((item) => reportSelect.append(new Option(item.display_name || labelClass(item.class_key), item.class_key)));
+  if (reportSelect && reportSelect.options.length <= 1) (catalog.classes || []).filter((item) => item.is_active !== false).forEach((item) => reportSelect.append(new Option(labelClass(item.class_key, item.display_name), item.class_key)));
   renderSelectedResponsibilities(reportSelect?.value || '');
 }
 
@@ -357,7 +357,7 @@ export function renderSelectedResponsibilities(classKey) {
   const subjects = (data.subjectAllocationHistory || data.subjectAllocations || []).filter(isCurrent);
   const main = classes.find((item) => item.responsibility === 'class_teacher');
   const assistants = classes.filter((item) => item.responsibility === 'assistant_class_teacher');
-  const className = (catalog.classes || []).find((item) => item.class_key === classKey)?.display_name || labelClass(classKey);
+  const className = labelClass(classKey, (catalog.classes || []).find((item) => item.class_key === classKey)?.display_name);
   const classRows = `<tr><td>Class Teacher</td><td>${esc(main?.full_name || 'Not assigned')}</td></tr>${assistants.map((item, index) => `<tr><td>Assistant${assistants.length > 1 ? ` ${index + 1}` : ''}</td><td>${esc(item.full_name || 'Not assigned')}</td></tr>`).join('')}`;
   const subjectRows = subjects.length
     ? subjects.slice().sort((a, b) => String(a.subject_name || '').localeCompare(String(b.subject_name || ''))).map((item) => `<tr><td>${esc(item.subject_name || `Subject ${item.subject_index}`)}</td><td>${esc(item.full_name || 'Not assigned')}</td></tr>`).join('')

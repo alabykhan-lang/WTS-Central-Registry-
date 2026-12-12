@@ -7,6 +7,8 @@ export function studentClassIdentity(value) {
 }
 export function studentClassLabel(key, fallback = '') {
   const identity = studentClassIdentity(key || fallback);
+  if (identity === 'ss1-general') return 'SS 1';
+  if (identity === 'ss1-commercial') return 'SS 1 Business';
   if (identity === 'creche') return 'Creche';
   const match = identity.match(/^(kg|nursery|primary|jss|ss)-?(\d)(?:-?(arts|science|business|general))?$/);
   if (match) {
