@@ -236,8 +236,8 @@ function renderProfileDialog(){
           classSelect.innerHTML = '<option value="">Choose class</option>';
           subjectClass.innerHTML = '<option value="">Choose class</option>';
           classes.filter(c => c.is_active !== false).forEach(c => {
-             classSelect.add(new Option(c.display_name || c.class_key, c.class_key));
-             subjectClass.add(new Option(c.display_name || c.class_key, c.class_key));
+             classSelect.add(new Option(studentClassLabel(c.class_key, c.display_name), c.class_key));
+             subjectClass.add(new Option(studentClassLabel(c.class_key, c.display_name), c.class_key));
           });
           
           subjectClass.addEventListener('change', () => {

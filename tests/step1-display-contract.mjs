@@ -21,8 +21,9 @@ const cases = [
     ['./student-display.js?v=20261211-batch2', `./student-display.js?v=${version}`],
     ['./format.js?v=20261209b', `./format.js?v=${version}`],
     ['./pages.js?v=20261211-batch2', `./pages.js?v=${version}`],
+    ['new Option(c.display_name || c.class_key, c.class_key)', 'new Option(studentClassLabel(c.class_key, c.display_name), c.class_key)'],
   ]],
-  ['index.html', [['/registry/app.js?v=20261211-batch2', `/registry/app.js?v=${version}`]]],
+  ['index.html', [['/registry/app.js?v=20261211-batch2', '/registry/app.js?v=20261212-step1-duties']]],
 ];
 assert.match(read('registry/format.js'), /labelClass\(key, fallback = ''\)/);
 for (const [path, replacements] of cases) {
@@ -39,4 +40,21 @@ const helper = read('registry/student-display.js');
 const displayAliases = "  if (identity === 'ss1-general') return 'SS 1';\n  if (identity === 'ss1-commercial') return 'SS 1 Business';\n";
 assert.ok(helper.includes(displayAliases), 'unified SS1 and historical commercial keys have presentation labels');
 assert.equal(helper, baseline('registry/student-display.js').replace("  if (identity === 'creche')", displayAliases + "  if (identity === 'creche')"), 'only display aliases changed; stored identities and matching unchanged');
+// Both DUTIES dropdowns format text only; their submitted values remain raw keys.
+const app = read('registry/app.js');
+for (const select of ['classSelect', 'subjectClass']) {
+  assert.ok(app.includes(`${select}.add(new Option(studentClassLabel(c.class_key, c.display_name), c.class_key));`), `${select}: shared display formatter, unchanged option value`);
+}
+assert.ok(!app.includes('new Option(c.display_name || c.class_key, c.class_key)'));
+// Source contracts for the formatter branches covering the reported legacy keys.
+// These read implementation text only; they do not execute the formatter.
+for (const [key, label, fragments] of [
+  ['kg1', 'KG 1', ["kg: 'KG'", '${prefix} ${match[2]}${stream}']],
+  ['primary2', 'Primary 2', ["primary: 'Primary'", '${prefix} ${match[2]}${stream}']],
+  ['jss1', 'JSS 1', ["jss: 'JSS'", '${prefix} ${match[2]}${stream}']],
+  ['ss2-arts', 'SS 2 Arts', ["ss: 'SS'", '(arts|science|business|general)', 'match[3][0].toUpperCase()']],
+  ['ss1-general', 'SS 1', ["if (identity === 'ss1-general') return 'SS 1';"]],
+]) {
+  for (const fragment of fragments) assert.ok(helper.includes(fragment), `${key} → ${label}: existing display branch retained`);
+}
 console.log('STEP1 registry display source contracts passed (no runtime verification)');
