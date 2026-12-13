@@ -4,6 +4,7 @@ import { registryRequest } from './api-client.js?v=20261209b';
 import { state, hasCapability } from './state.js?v=20261212-scopefilter';
 import { $, esc, labelClass, formatDate, setText } from './format.js?v=20261212-step1-display';
 import { studentClassLabel, studentMatchesClass } from './student-display.js?v=20261212-step1-display';
+import { dashboardGenderCards, studentGenderLabel } from './gender-display.js?v=20261213-gender';
 
 async function read(action, payload = {}) {
   const key = `${action}:${JSON.stringify(payload)}`;
@@ -62,7 +63,7 @@ function avatar(src, name) {
 export async function loadDashboard() {
   const data = await read('dashboard');
   const metrics = clear('#dashboardMetrics');
-  (data.cards || [])
+  dashboardGenderCards(data.cards)
     .filter((metric) => metric.key !== 'archived' && metric.label !== 'Archived students')
     .forEach((metric) => {
       const node = document.createElement('article');
@@ -178,7 +179,7 @@ export async function loadStudents(page = 1) {
     const wrap = document.createElement('div');
     wrap.className = 'person-cell';
     const names = document.createElement('div');
-    names.innerHTML = `<strong>${esc(student.name)}</strong><small>${esc(student.gender || '')}</small>`;
+    names.innerHTML = `<strong>${esc(student.name)}</strong><small>${esc(studentGenderLabel(student.gender))}</small>`;
     wrap.append(avatar(student.photo, student.name), names);
     person.append(wrap);
     node.append(person);
