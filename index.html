@@ -13,6 +13,7 @@
   </script>
   <link rel="stylesheet" href="/styles.css?v=20261019a">
   <link rel="stylesheet" href="/registry-v2.css?v=20261211-batch2">
+  <link rel="stylesheet" href="/registry/header.css">
   <link rel="manifest" href="/manifest.webmanifest">
 </head>
 <body class="locked">
@@ -138,7 +139,22 @@ body:not(.locked) .portalIntro{display:none!important}
     <button class="sidebar-backdrop" id="sidebarBackdrop" type="button" aria-label="Close navigation"></button>
 
     <main class="registry-main">
-      <header class="registry-header"><button class="sidebar-toggle" id="sidebarToggle" type="button" aria-label="Open navigation" aria-expanded="false" aria-controls="sidebar">☰</button><div class="header-identity"><small>Way to Success Standard Schools · Ejigbo</small><h1 id="pageTitle">Dashboard</h1><p id="actorLine" class="muted"></p></div><div class="actions"><button class="ghost" id="refreshButton" type="button">Refresh</button></div></header>
+      <header class="registry-header registry-masthead">
+        <div class="registry-brandline">
+          <button class="sidebar-toggle" id="sidebarToggle" type="button" aria-label="Open navigation" aria-expanded="false" aria-controls="sidebar">☰</button>
+          <img src="/public-school-logo.webp" width="44" height="44" alt="">
+          <div><span>Way to Success Standard Schools</span><strong>Central Registry</strong></div>
+        </div>
+        <div class="registry-account">
+          <span id="actorLine"></span>
+          <span id="registryTerm"></span>
+        </div>
+        <div class="registry-tools">
+          <h1 id="pageTitle">Dashboard</h1>
+          <button id="refreshButton" type="button">Refresh</button>
+          <button id="headerSignOut" type="button">Sign out</button>
+        </div>
+      </header>
       <div class="notice" id="scopeNotice" hidden></div>
 
       <section class="registry-page active" data-page="dashboard"><div class="page-heading"><div><small>DASHBOARD</small><h2>Your permitted school view</h2><p class="muted">Use the Registry work areas available to your account.</p></div></div><div class="metrics" id="dashboardMetrics"></div></section>
@@ -169,6 +185,6 @@ body:not(.locked) .portalIntro{display:none!important}
     <a href="https://wts-result-system.vercel.app/portal_core.html?sso=1&handoff=20261020a">Results</a>
   </nav>
   <div id="toasts" aria-live="polite"></div>
-  <script type="module" src="/registry/app.js?v=20261214-staff"></script>
+  <script type="module" src="/registry/app.js?v=20261214-header"></script>
 </body>
 </html>
