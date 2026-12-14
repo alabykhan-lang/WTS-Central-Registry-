@@ -1,6 +1,6 @@
 'use strict';
 
-import { registryRequest } from './api-client.js?v=20261209b';
+import { registryRequest, profileRequest } from './api-client.js?v=20261209b';
 import { state, hasCapability } from './state.js?v=20261212-scopefilter';
 import { $, esc, labelClass, formatDate, setText } from './format.js?v=20261212-step1-display';
 import { studentClassLabel, studentMatchesClass } from './student-display.js?v=20261212-step1-display';
@@ -240,8 +240,32 @@ export async function loadStudents(page = 1) {
   }
 }
 
+let staffRequest = 0;
 export async function loadStaff() {
-  const data = await read('staff', { search: $('#staffSearch')?.value || '', status: 'active' });
+  const request = ++staffRequest;
+  const context = state.context;
+  const manage = hasCapability('portfolio.manage');
+  $('#staffStatusFilter').hidden = !manage;
+  const suspended = manage && $('#staffStatus').value === 'suspended';
+  const search = $('#staffSearch').value.trim();
+  clear('#staffRows');
+  setText('#staffCount', 'Loading staff…');
+  let data;
+  try {
+    data = suspended ? await profileRequest({action:'staff.list'})
+      : await registryRequest('read', 'staff', {search, status:'active'});
+    if (suspended) {
+      if (data.allowed === false) throw new Error('REGISTRY_CAPABILITY_DENIED');
+      const term = search.toLowerCase();
+      data.staff = (data.staff || []).filter(item =>
+        `${item.full_name} ${item.staff_number || ''}`.toLowerCase().includes(term));
+    }
+  } catch (error) {
+    if (request !== staffRequest || context !== state.context) return;
+    setText('#staffCount', 'Could not load staff. Select Search to retry.');
+    throw error;
+  }
+  if (request !== staffRequest || context !== state.context) return;
   const directory = $('#staffDirectoryCard');
   if (directory) directory.hidden = Boolean(data.selfOnly);
   const rows = clear('#staffRows');
@@ -260,7 +284,7 @@ export async function loadStaff() {
     wrap.append(avatar(staff.photo, staff.full_name), names);
     person.append(wrap);
     node.append(person);
-    node.insertAdjacentHTML('beforeend', `<td>${esc(staff.designation || staff.staff_category || 'Staff')}</td><td>${esc(staff.phone || staff.email || 'Not supplied')}</td><td><span class="badge ${staff.employment_status === 'active' ? 'active' : 'archived'}">${esc(staff.employment_status || staff.registration_status)}</span></td><td></td>`);
+    node.insertAdjacentHTML('beforeend', `<td>${esc(staff.designation || staff.staff_category || 'Staff')}</td><td>${esc(staff.phone || staff.email || 'Not supplied')}</td><td><span class="badge ${!suspended && staff.employment_status === 'active' ? 'active' : 'archived'}">${esc(suspended ? 'Suspended' : staff.employment_status || staff.registration_status)}</span></td><td></td>`);
     if (hasCapability('portfolio.manage')) {
       const action = document.createElement('button');
       action.type = 'button';
@@ -272,6 +296,7 @@ export async function loadStaff() {
     }
     rows?.append(node);
   });
+  if (suspended) return;
   const self = data.self || (data.staff || []).find((item) => item.central_person_id === state.context?.actor?.personId);
   if (self) {
     $('#selfPhone').value = self.phone || '';

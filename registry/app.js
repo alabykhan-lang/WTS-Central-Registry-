@@ -3,7 +3,7 @@
 import { sessionRequest, getSession, registryRequest, uploadSignature, uploadPhoto, profileRequest } from './api-client.js?v=20261209b';
 import { state, resetCache, hasCapability, scopeText } from './state.js?v=20261212-scopefilter';
 import { $, $$, esc, requestId, toast } from './format.js?v=20261212-step1-display';
-import * as pages from './pages.js?v=20261213-gender';
+import * as pages from './pages.js?v=20261214-staff';
 import { studentClassLabel } from './student-display.js?v=20261212-step1-display';
 
 const titles={dashboard:'Dashboard',students:'Students',staff:'Staff',allocations:'Class / Subject Allocation',calendar:'Academic Calendar'};
@@ -99,6 +99,7 @@ function setSsoPending(title='Connecting to Staff Portal…',message='Connecting
     },4000);
   }
 }
+const suspendedLoginMessage = 'Your staff access is suspended. Contact school management for assistance.';
 function showSsoFailure(error){
   const code=error?.code||error?.message||'SSO_HANDOFF_FAILED';
   const messages={
@@ -110,6 +111,7 @@ function showSsoFailure(error){
     SSO_STATE_OR_NONCE_INVALID:'The secure sign-in response could not be verified. Return to Staff Portal and open Central Registry again.',
     REGISTRY_ACCESS_NOT_GRANTED:'This account does not have authorised Central Registry access.',
     CENTRAL_REGISTRY_ACCESS_NOT_GRANTED:'This account does not have authorised Central Registry access.',
+    STAFF_SUSPENDED:suspendedLoginMessage,
     REGISTRY_IDENTITY_NOT_ACTIVE:'This staff identity is not active for Central Registry.',
     PORTAL_OPERATING_MODE_RESTRICTED:'Central Registry is temporarily unavailable under the current operating policy.',
     IDENTITY_SERVICE_UNAVAILABLE:'The identity service is temporarily unavailable. Please try again later.'
@@ -232,6 +234,94 @@ const staffAccessTemplates=[
 function accessTemplateOptions(selected=''){return staffAccessTemplates.map(([code,label])=>`<option value="${esc(code)}" ${code===selected?'selected':''}>${esc(label)}</option>`).join('');}
 function accessTemplateLabel(code){return staffAccessTemplates.find(([value])=>value===code)?.[1] || 'Profile only';}
 function profileRow(text, detail, actions=[]){const node=document.createElement('div');node.className='stack-row';const main=document.createElement('div');const strong=document.createElement('strong');strong.textContent=text;const small=document.createElement('small');small.textContent=detail || '';main.append(strong,small);node.append(main);if(actions.length){const buttons=document.createElement('div');buttons.className='row-actions';actions.forEach((button)=>buttons.append(button));node.append(buttons);}return node;}
+function staffDuties(duties) {
+  return duties?.length ? `<ul>${duties.map(duty=>`<li>${esc(duty)}</li>`).join('')}</ul>` : '<p>No duties recorded.</p>';
+}
+
+async function loadStaffControl(owner, notice = '') {
+  const box = $('#staffControl');
+  const personId = owner.profile.central_person_id;
+  const current = () => activeProfile === owner && $('#staffControl') === box;
+  if (!personId) {
+    box.textContent = 'Staff access unavailable. This profile has no linked person.';
+    return;
+  }
+  box.textContent = 'Loading staff access…';
+  let data;
+  try {
+    data = await profileRequest({action:'staff.read', personId});
+  } catch (error) {
+    if (!current()) return;
+    if (error.status === 403) { box.hidden = true; return; }
+    box.innerHTML = `${esc(notice)} Staff access unavailable. <button type="button" class="ghost">Retry</button>`;
+    $('button', box).onclick = () => loadStaffControl(owner, notice);
+    return;
+  }
+  if (!current()) return;
+  if (!data.allowed) { box.hidden = true; return; }
+  const {suspended, version, history = []} = data;
+  const action = suspended ? 'reactivate' : 'suspend';
+  const label = suspended ? 'Reactivate' : 'Suspend';
+  const canChange = data.canChange && typeof suspended === 'boolean' && version;
+  box.innerHTML = `<p class="panelEyebrow">MANAGEMENT ONLY</p>
+    <h3>Staff access · ${suspended ? 'Suspended' : 'Active'}</h3>
+    <p role="status">${esc(notice)}</p>
+    ${canChange ? `<button type="button" class="ghost" id="staffChange">${label} account</button>` : '<p>Access cannot be changed for this profile.</p>'}
+    <div id="staffConfirmation"></div>
+    <h4>Suspension history</h4>
+    ${history.map(item => `<div class="stack-row"><div><strong>${esc(item.action)}</strong>
+      <small>${esc(item.actor)} · ${esc(new Date(item.at).toLocaleString())}</small>
+      <p>${esc(item.reason)}</p><details><summary>Duties at the time</summary>${staffDuties(item.duties)}</details></div></div>`).join('') || '<p>No changes recorded.</p>'}`;
+  if (!canChange) return;
+  const start = $('#staffChange', box);
+  const confirmation = $('#staffConfirmation', box);
+  start.onclick = () => {
+    start.hidden = true;
+    confirmation.innerHTML = `<form class="form-grid">
+      <div class="full"><h4>${label} ${esc(owner.profile.full_name)}?</h4>
+      <p>${suspended ? 'Sign-in will resume. Duties and score-entry grants must be reassigned separately.' : 'This ends existing sessions, blocks sign-in and removes score-entry grants. The duties below will become unassigned.'}</p>
+      ${staffDuties(data.duties)}</div>
+      ${suspended ? '' : '<label class="full">Reason (required)<textarea name="reason" rows="3" required></textarea></label>'}
+      <p class="full" role="alert"></p>
+      <button type="button" class="ghost">Cancel</button><button type="submit" class="primary">Confirm ${suspended ? 'reactivation' : 'suspension'}</button></form>`;
+    const form = $('form', confirmation);
+    const input = form.elements.reason;
+    input?.focus();
+    $('button[type="button"]', form).onclick = () => {
+      confirmation.replaceChildren();
+      start.hidden = false;
+      start.focus();
+    };
+    form.onsubmit = async event => {
+      event.preventDefault();
+      if (!current() || form.querySelector('[type=submit]').disabled) return;
+      const reason = input?.value.trim() || '';
+      const alert = $('[role="alert"]', form);
+      if (!suspended && !reason) { alert.textContent = 'Enter a reason.'; input.focus(); return; }
+      for (const element of form.elements) element.disabled = true;
+      let message;
+      try {
+        await profileRequest({action:`staff.${action}`, personId, version, reason});
+        message = suspended ? 'Staff member reactivated.' : 'Staff member suspended.';
+      } catch (error) {
+        if (error.status === 409) {
+          message = 'This record changed. Review the latest status and duties before confirming again.';
+        } else if (error.status === 400) {
+          if (!current()) return;
+          for (const element of form.elements) element.disabled = false;
+          alert.textContent = `Change declined (${error.code}). Check the reason and try again.`;
+          return;
+        } else {
+          message = 'Could not confirm the change. Check the latest status before trying again.';
+        }
+      }
+      resetCache();
+      if (state.route === 'staff' && state.context) pages.loadStaff().catch(showError);
+      if (current()) await loadStaffControl(owner, message);
+    };
+  };
+}
+
 function renderProfileDialog(){
   const target=$('#profileDialogBody');const profile=activeProfile?.profile || {};const type=activeProfile?.targetType;const canManage=hasCapability('portfolio.manage');const senior=type==='student' && /^ss[123](?:-(arts|science|business|general))?$/.test(String(profile.class_key||''));const departmentEligible=type==='student' && /^ss[23](?:-(arts|science|business|general))?$/.test(String(profile.class_key||''));
   if(!target)return;
@@ -240,6 +330,7 @@ function renderProfileDialog(){
   if(type==='student')html+='<p class="muted small">Not recorded means the returned field is empty. Unavailable means the profile service did not return that field; it does not confirm missing school data.</p>';
   if(type==='student')html+=`<section class="profile-section"><div class="section-head"><div><p class="panelEyebrow">CONTACT</p><h3>Parents / guardians</h3><p class="muted small">Numbers come from the guardian record. Update them from the Students list.</p></div></div><div id="profileGuardianList"><div class="empty">Loading guardian details…</div></div></section>`;
   if(departmentEligible)html+=`<section class="profile-section"><div class="section-head"><div><p class="panelEyebrow">ACADEMIC STREAM</p><h3>Department</h3><p class="muted small">Select the senior-secondary department for this student.</p></div></div><form id="profileDepartmentForm" class="inline-form"><label>Department<select id="profileDepartment" required><option value="">Select department</option><option value="arts">Arts</option><option value="science">Science</option><option value="business">Business</option></select></label><button class="primary" type="submit">Save department</button></form></section>`;
+  if(canManage && type==='staff')html+='<section class="profile-section" id="staffControl" aria-live="polite"></section>';
   if(canManage && type==='staff')html+=`<section class="profile-section"><div class="section-head"><div><p class="panelEyebrow">MANAGEMENT ONLY</p><h3>Custom portfolios</h3><p class="muted small">Create a school portfolio attached to this profile. A visible name never grants access by itself; choose an approved access template when a staff member needs a defined school scope.</p></div></div><div id="profilePortfolioList" class="profile-portfolio-list"></div><form id="profileCustomPortfolioForm" class="form-grid profile-custom-form"><label>Portfolio name<input id="profileCustomPortfolioName" maxlength="120" required placeholder="e.g. Examination Coordinator"></label><label class="full">Description<textarea id="profileCustomPortfolioDescription" maxlength="500" rows="3" placeholder="Optional management description"></textarea></label>${type==='staff'?`<label class="full">Access template<select id="profileCustomPortfolioTemplate">${accessTemplateOptions()}</select><small class="muted">Templates are limited to approved school roles; technical authority is never assignable here.</small></label>`:''}<button class="primary" type="submit">Create custom portfolio</button></form></section>`;
   
 
@@ -250,6 +341,7 @@ function renderProfileDialog(){
     
     target.innerHTML=html;
 
+  if(type==='staff' && canManage)loadStaffControl(activeProfile);
   if(type==='student' && activeProfile && activeProfile.targetId)loadProfileGuardians(activeProfile.targetId);
 
   if(departmentEligible){$('#profileDepartment').value=profileDepartment(profile.class_key,profile.department_code);$('#profileDepartmentForm').onsubmit=async(event)=>{event.preventDefault();const targetId=activeProfile.targetId;try{await profileRequest({action:'department.update',targetType:'student',targetId,departmentCode:$('#profileDepartment').value,requestId:requestId()});toast('Department updated','success');resetCache();await openProfileDialog('student',targetId);}catch(error){showError(error);}};}
@@ -384,7 +476,7 @@ function endAllocation(item,type){
   form.onsubmit=async(event)=>{if(event.submitter?.value === 'cancel') { dialog.close(); return; } event.preventDefault(); const reason = $('#allocationEndReason')?.value?.trim() || 'Allocation ended through Central Registry'; try{await write(type,{allocationId:pendingAllocationEnd.item.id,reason});pendingAllocationEnd=null;dialog.close();}catch(result){error.textContent=result.code || result.message;}};dialog.showModal();
 }
 
-$('#loginForm')?.addEventListener('submit',async(event)=>{event.preventDefault();$('#authError').textContent='';try{const result=await sessionRequest({action:'login',login:$('#loginName')?.value?.trim() || '',password:$('#loginPassword')?.value || ''});if(result.must_change_password){$('#authError').textContent='Password change is required. Use Forgot or set password before entering Registry.';return;}applyContext(result.context || await getSession());await loadRoute('dashboard',true);}catch(error){$('#authError').textContent=error.code || error.message;}});
+$('#loginForm')?.addEventListener('submit',async(event)=>{event.preventDefault();$('#authError').textContent='';try{const result=await sessionRequest({action:'login',login:$('#loginName')?.value?.trim() || '',password:$('#loginPassword')?.value || ''});if(result.must_change_password){$('#authError').textContent='Password change is required. Use Forgot or set password before entering Registry.';return;}applyContext(result.context || await getSession());await loadRoute('dashboard',true);}catch(error){$('#authError').textContent=error.code==='STAFF_SUSPENDED' ? suspendedLoginMessage : error.code || error.message;}});
 $('#sidebarSignOutButton')?.addEventListener('click',async()=>{try{await sessionRequest({action:'logout'});}catch{/* cookie is cleared locally */}lock();window.location.assign(`${SSO_PORTAL_ORIGIN}/portal/sign-in`);});
 $('#refreshButton').addEventListener('click',()=>loadContext().catch(showError));
 $$('[data-route]').forEach((button)=>button.addEventListener('click',()=>{loadRoute(button.dataset.route);document.body.classList.remove('nav-open');$('#sidebarToggle')?.setAttribute('aria-expanded','false');}));
@@ -398,6 +490,7 @@ $('#studentSearchButton').addEventListener('click',()=>{pages.invalidate('studen
 $('#selfProfileForm').addEventListener('submit',async(event)=>{event.preventDefault();const payload={phone:$('#selfPhone').value.trim(),whatsappNumber:$('#selfWhatsapp').value.trim(),address:$('#selfAddress').value.trim(),emergencyContact:$('#selfEmergency').value.trim()};await write('profile.self.update',payload);});$('#selfPhotoFile').addEventListener('change',(event)=>handleSelfPhoto(event.target.files?.[0]));$('#signatureFile').addEventListener('change',(event)=>handleSignature(event.target.files?.[0]));$('#staffSearchButton').addEventListener('click',()=>{pages.invalidate('staff');pages.loadStaff().catch(showError);});
 $('#allocationRefresh').addEventListener('click',()=>{pages.invalidate('catalog');pages.invalidate('allocations');pages.loadAllocations().catch(showError);});
 $('#responsibilityClass').addEventListener('change',(event)=>pages.renderSelectedResponsibilities(event.target.value));$('#printClassResponsibilities').addEventListener('click',()=>pages.printResponsibilities('class'));$('#printSubjectResponsibilities').addEventListener('click',()=>pages.printResponsibilities('subjects'));
+$('#staffStatus').addEventListener('change',()=>pages.loadStaff().catch(showError));
 $('#staffRows').addEventListener('click',(event)=>handleStaffAction(event).catch(showError));$('#profileDialogClose').addEventListener('click',closeProfileDialog);$('#profileDialog').addEventListener('cancel',closeProfileDialog);$('#calendarRefresh').addEventListener('click',()=>{pages.invalidate('calendar');pages.loadCalendar().catch(showError);});
 
 // confirmed:$('#transitionConfirm').checked
@@ -414,7 +507,8 @@ async function bootstrap(){
         applyContext(context);
         await loadRoute('dashboard',true);
         return;
-      }catch{
+      }catch(error){
+        if(error.code==='STAFF_SUSPENDED')throw error;
         /* no active Central Registry session cookie yet - trigger SSO immediately */
         await beginSso();
         return;
@@ -433,12 +527,14 @@ async function bootstrap(){
       applyContext(context);
       await loadRoute('dashboard',true);
       return;
-    }catch{
+    }catch(error){
+      if(error.code==='STAFF_SUSPENDED')throw error;
       /* no Central Registry session cookie yet - auto initiate SSO handoff */
     }
     await beginSso();
   }catch(error){
     clearSsoTransaction();
+    if(error.code==='STAFF_SUSPENDED')return showSsoFailure(error);
     try{
       const context=await getSession();
       window.history.replaceState({},document.title,`${window.location.pathname}${window.location.hash}`);
@@ -446,8 +542,8 @@ async function bootstrap(){
       applyContext(context);
       await loadRoute('dashboard',true);
       return;
-    }catch{
-      /* session check also failed */
+    }catch(sessionError){
+      if(sessionError.code==='STAFF_SUSPENDED')return showSsoFailure(sessionError);
     }
     if(canRecoverSso(error)&&recoverSsoOnce())return;
     showSsoFailure(error);

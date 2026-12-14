@@ -20,6 +20,24 @@ module.exports=async function registryProfile(req,res){
   if(req.method!=='POST'){res.setHeader('Allow','POST');return send(res,405,{ok:false,code:'METHOD_NOT_ALLOWED'});}
   const current=session(req);if(!current)return send(res,401,{ok:false,code:'REGISTRY_SESSION_REQUIRED'},true);
   const input=await body(req);if(!input||typeof input!=='object')return send(res,400,{ok:false,code:'PROFILE_REQUEST_INVALID'});
+  if (['staff.read', 'staff.list', 'staff.suspend', 'staff.reactivate'].includes(input.action)) {
+    const action = input.action.slice('staff.'.length);
+    const target = action === 'list' ? null : input.personId;
+    if (action !== 'list' && (typeof target !== 'string' || !/^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i.test(target))) {
+      return send(res, 400, {ok:false, code:'STAFF_PERSON_REQUIRED'});
+    }
+    const change = action === 'suspend' || action === 'reactivate';
+    const reason = change && typeof input.reason === 'string' ? input.reason.trim() : null;
+    const version = change && typeof input.version === 'string' ? input.version : null;
+    if (action === 'suspend' && !reason) return send(res, 400, {ok:false, code:'STAFF_REASON_REQUIRED'});
+    if (change && !version?.trim()) return send(res, 400, {ok:false, code:'STAFF_VERSION_REQUIRED'});
+    const result = await rpc('school_staff_control', {
+      p_session_id:current.id, p_session_secret:current.secret, p_action:action,
+      p_target:target, p_reason:reason, p_version:version
+    });
+    const status = result?.ok ? 200 : /STALE|CONFLICT|VERSION_MISMATCH|STAFF_STATE_CHANGED/.test(result?.code) ? 409 : statusFor(result?.code);
+    return send(res, status, result, status === 401);
+  }
   const action=typeof input.action==='string'?input.action.trim():'';const allowed=new Set(['read','department.update','portfolio.create','portfolio.end','portfolio.access_template']);if(!allowed.has(action))return send(res,400,{ok:false,code:'PROFILE_ACTION_INVALID'});
   const result=action==='portfolio.access_template'
     ? await rpc('school_registry_profile_access_template_session_api',{p_session_id:current.id,p_session_secret:current.secret,p_target_type:input.targetType||null,p_target_id:input.targetId||null,p_assignment_id:input.assignmentId||null,p_access_template_code:input.accessTemplateCode||null,p_request_id:input.requestId||null})
