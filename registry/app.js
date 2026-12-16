@@ -6,7 +6,7 @@ import { $, $$, esc, requestId, toast } from './format.js?v=20261212-step1-displ
 import * as pages from './pages.js?v=20261214-staff';
 import { studentClassLabel } from './student-display.js?v=20261212-step1-display';
 
-const titles={dashboard:'Dashboard',students:'Students',staff:'Staff',allocations:'Class / Subject Allocation',calendar:'Academic Calendar'};
+const titles={students:'Students',staff:'Staff',allocations:'Allocations',calendar:'Calendar'};
 let pendingAllocationEnd=null;
 let activeProfile=null;
 let profileRequestVersion=0;
@@ -165,13 +165,14 @@ function showError(error) { const code=error?.code || error?.message || 'REGISTR
 function lock() { state.context=null; activeProfile=null; resetCache(); document.body.classList.remove('nav-open'); $('#sidebarToggle')?.setAttribute('aria-expanded','false'); document.body.classList.add('locked'); $('#registryShell').hidden=true; $('#authGate').hidden=false; setSsoPending('Connecting to Staff Portal…','Connecting to your secure school session.'); const returnLink=$('#ssoReturnLink'); if(returnLink){returnLink.href=`${SSO_PORTAL_ORIGIN}/portal/sign-in`;returnLink.textContent='Sign in to Staff Portal';returnLink.hidden=false;} }
 function renderHeader({ actor, academicContext }) {
   $('#actorLine').textContent = [actor?.fullName, actor?.designation || 'Staff'].filter(Boolean).join(' · ');
-  $('#registryTerm').textContent = academicContext?.term || 'Term unavailable';
+  $('#registryTerm').textContent = academicContext?.session ? `${academicContext.session} · ${academicContext.term || ''}`.trim() : (academicContext?.term || 'Term unavailable');
 }
 
 function applyContext(context) { clearTimeout(window.__wtsSsoPendingTimer); document.documentElement.classList.remove('sso-requested'); state.context=context; document.body.classList.remove('locked'); window.portalIntroEnd?.(); $('#authGate').hidden=true; $('#registryShell').hidden=false; renderHeader(context); $('#scopeNotice').textContent=scopeText(); $('#scopeNotice').hidden=false; configureNav(); }
 function configureNav() { const show=(route,yes)=>{document.querySelectorAll(`[data-route="${route}"]`).forEach((node)=>{node.hidden=!yes;});}; show('students',hasCapability('students.school.read')||hasCapability('students.stage.read')||hasCapability('students.class.read')); show('staff',true); show('allocations',hasCapability('allocations.school.manage')); show('calendar',hasCapability('academic_calendar.manage')); }
-async function loadRoute(route,force=false) { state.route=route; $$('.registry-page').forEach((page)=>page.classList.toggle('active',page.dataset.page===route)); $$('[data-route]').forEach((button)=>button.classList.toggle('active',button.dataset.route===route)); $('#pageTitle').textContent=titles[route] || 'Central Registry'; if(force) resetCache(); try { if(route==='dashboard') await pages.loadDashboard(); else if(route==='students') await pages.loadStudents(); else if(route==='staff') await pages.loadStaff(); else if(route==='allocations') await pages.loadAllocations(); else if(route==='calendar') await pages.loadCalendar(); } catch(error){showError(error);} }
-async function loadContext() { const context=await getSession(); applyContext(context); await loadRoute(state.route || 'dashboard',true); }
+function defaultRoute(){const visible=[...document.querySelectorAll('.reg-tab[data-route]')].filter((b)=>!b.hidden);return visible[0]?.dataset.route || 'students';}
+async function loadRoute(route,force=false) { if(route==='dashboard') route=defaultRoute(); state.route=route; $$('.registry-page').forEach((page)=>page.classList.toggle('active',page.dataset.page===route)); $$('[data-route]').forEach((button)=>button.classList.toggle('active',button.dataset.route===route)); $('#pageTitle').textContent=titles[route] || 'Central Registry'; if(force) resetCache(); try { if(route==='students') await pages.loadStudents(); else if(route==='staff') await pages.loadStaff(); else if(route==='allocations') await pages.loadAllocations(); else if(route==='calendar') await pages.loadCalendar(); } catch(error){showError(error);} }
+async function loadContext() { const context=await getSession(); applyContext(context); await loadRoute(state.route || defaultRoute(),true); }
 async function write(action,payload={}) { try { const result=await registryRequest('write',action,{...payload,requestId:payload.requestId || requestId()}); toast(result.code || 'Saved','success'); resetCache(); await loadContext(); return result; } catch(error){ showError(error); throw error; } }
 async function preparePhoto(file){if(!file||!/^image\/(png|jpeg|webp)$/i.test(file.type)||file.size>8*1024*1024)throw Object.assign(new Error('PHOTO_IMAGE_INVALID'),{code:'PHOTO_IMAGE_INVALID'});const source=await createImageBitmap(file);const size=360;const canvas=document.createElement('canvas');canvas.width=size;canvas.height=size;const context=canvas.getContext('2d');context.fillStyle='#eef3f8';context.fillRect(0,0,size,size);const scale=Math.min(size/source.width,size/source.height);const width=Math.round(source.width*scale);const height=Math.round(source.height*scale);context.drawImage(source,(size-width)/2,(size-height)/2,width,height);source.close?.();const dataUrl=canvas.toDataURL('image/jpeg',.76);if(dataUrl.length>430000)throw Object.assign(new Error('PHOTO_IMAGE_TOO_LARGE'),{code:'PHOTO_IMAGE_TOO_LARGE'});return dataUrl;}
 function lagosToday(){
@@ -481,8 +482,8 @@ function endAllocation(item,type){
   form.onsubmit=async(event)=>{if(event.submitter?.value === 'cancel') { dialog.close(); return; } event.preventDefault(); const reason = $('#allocationEndReason')?.value?.trim() || 'Allocation ended through Central Registry'; try{await write(type,{allocationId:pendingAllocationEnd.item.id,reason});pendingAllocationEnd=null;dialog.close();}catch(result){error.textContent=result.code || result.message;}};dialog.showModal();
 }
 
-$('#loginForm')?.addEventListener('submit',async(event)=>{event.preventDefault();$('#authError').textContent='';try{const result=await sessionRequest({action:'login',login:$('#loginName')?.value?.trim() || '',password:$('#loginPassword')?.value || ''});if(result.must_change_password){$('#authError').textContent='Password change is required. Use Forgot or set password before entering Registry.';return;}applyContext(result.context || await getSession());await loadRoute('dashboard',true);}catch(error){$('#authError').textContent=error.code==='STAFF_SUSPENDED' ? suspendedLoginMessage : error.code || error.message;}});
-$('#headerSignOut').addEventListener('click', () => $('#sidebarSignOutButton').click());
+$('#loginForm')?.addEventListener('submit',async(event)=>{event.preventDefault();$('#authError').textContent='';try{const result=await sessionRequest({action:'login',login:$('#loginName')?.value?.trim() || '',password:$('#loginPassword')?.value || ''});if(result.must_change_password){$('#authError').textContent='Password change is required. Use Forgot or set password before entering Registry.';return;}applyContext(result.context || await getSession());await loadRoute(defaultRoute(),true);}catch(error){$('#authError').textContent=error.code==='STAFF_SUSPENDED' ? suspendedLoginMessage : error.code || error.message;}});
+$('#headerSignOut').addEventListener('click',async()=>{try{await sessionRequest({action:'logout'});}catch{/* cookie is cleared locally */}lock();window.location.assign(`${SSO_PORTAL_ORIGIN}/portal/sign-in`);});
 $('#sidebarSignOutButton')?.addEventListener('click',async()=>{try{await sessionRequest({action:'logout'});}catch{/* cookie is cleared locally */}lock();window.location.assign(`${SSO_PORTAL_ORIGIN}/portal/sign-in`);});
 $('#refreshButton').addEventListener('click',()=>loadContext().catch(showError));
 $$('[data-route]').forEach((button)=>button.addEventListener('click',()=>{loadRoute(button.dataset.route);document.body.classList.remove('nav-open');$('#sidebarToggle')?.setAttribute('aria-expanded','false');}));
@@ -511,7 +512,7 @@ async function bootstrap(){
         const context=await getSession();
         try{sessionStorage.removeItem(SSO_RECOVERY_KEY);}catch{}
         applyContext(context);
-        await loadRoute('dashboard',true);
+        await loadRoute(defaultRoute(),true);
         return;
       }catch(error){
         if(error.code==='STAFF_SUSPENDED')throw error;
@@ -524,14 +525,14 @@ async function bootstrap(){
     if(exchanged?.ok){
       try{sessionStorage.removeItem(SSO_RECOVERY_KEY);}catch{}
       applyContext(exchanged.context || await getSession());
-      await loadRoute('dashboard',true);
+      await loadRoute(defaultRoute(),true);
       return;
     }
     try{
       const context=await getSession();
       try{sessionStorage.removeItem(SSO_RECOVERY_KEY);}catch{}
       applyContext(context);
-      await loadRoute('dashboard',true);
+      await loadRoute(defaultRoute(),true);
       return;
     }catch(error){
       if(error.code==='STAFF_SUSPENDED')throw error;
@@ -546,7 +547,7 @@ async function bootstrap(){
       window.history.replaceState({},document.title,`${window.location.pathname}${window.location.hash}`);
       try{sessionStorage.removeItem(SSO_RECOVERY_KEY);}catch{}
       applyContext(context);
-      await loadRoute('dashboard',true);
+      await loadRoute(defaultRoute(),true);
       return;
     }catch(sessionError){
       if(sessionError.code==='STAFF_SUSPENDED')return showSsoFailure(sessionError);

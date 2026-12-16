@@ -21,7 +21,7 @@ assert.match(app, /Object\.prototype\.hasOwnProperty\.call\(record,key\)/);
 assert.match(app, /return 'Unavailable'/);
 assert.match(app, /return 'Not recorded'/);
 assert.match(app, /<span>Date of birth<\/span>/);
-assert.match(app, /profileRecordedValue\(profile,'date_of_birth'\)/);
+assert.match(app, /pupilBirthDate\(profile\.date_of_birth\)/);
 assert.match(app, /<span>Gender<\/span>/);
 assert.match(app, /profileRecordedValue\(profile,'gender'\)/);
 assert.match(app, /studentClassLabel\(profile\.class_key,profile\.class_label/);

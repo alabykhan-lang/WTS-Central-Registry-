@@ -51,13 +51,40 @@ function row(text, detail, actions = []) {
   return node;
 }
 
+function initialsOf(name) {
+  return String(name || '').trim().split(/\s+/).filter(Boolean).slice(0, 2).map((part) => part[0]).join('').toUpperCase() || '?';
+}
+
 function avatar(src, name) {
-  const img = document.createElement('img');
-  img.className = 'directory-avatar';
-  img.src = src || '/public-school-logo.webp';
-  img.alt = name ? `${name} picture` : 'Profile picture';
-  img.onerror = () => { img.src = '/public-school-logo.webp'; };
-  return img;
+  const node = document.createElement('span');
+  node.className = 'avatar-initials';
+  node.setAttribute('aria-hidden', 'true');
+  node.textContent = initialsOf(name);
+  return node;
+}
+
+let classChipsBound = false;
+function renderClassChips() {
+  const host = $('#studentClassChips');
+  const select = $('#studentClass');
+  if (!host || !select) return;
+  host.replaceChildren();
+  const make = (value, label) => {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'class-chip' + (select.value === value ? ' is-active' : '');
+    button.textContent = label;
+    button.setAttribute('aria-pressed', String(select.value === value));
+    button.onclick = () => {
+      if (select.value === value) return;
+      select.value = value;
+      invalidate('students');
+      loadStudents(1).catch(() => {});
+    };
+    host.append(button);
+  };
+  make('', 'All');
+  [...select.options].forEach((option) => { if (option.value) make(option.value, option.textContent); });
 }
 
 export async function loadDashboard() {
@@ -152,6 +179,7 @@ export async function loadStudents(page = 1) {
       });
       [...select.options].forEach(option => { if (option.value) option.textContent = studentClassLabel(option.value, option.textContent); });
     }
+    renderClassChips();
     const data = await read('students', payload);
     if (request !== studentRequest) return;
     if (!Array.isArray(data.students)) throw new Error('STUDENT_RESPONSE_INVALID');
@@ -179,11 +207,11 @@ export async function loadStudents(page = 1) {
     const wrap = document.createElement('div');
     wrap.className = 'person-cell';
     const names = document.createElement('div');
-    names.innerHTML = `<strong>${esc(student.name)}</strong><small>${esc(studentGenderLabel(student.gender))}</small>`;
+    names.innerHTML = `<strong>${esc(student.name)}</strong><small>${esc(studentClassLabel(student.class_key, student.class_label))} · ${esc(studentGenderLabel(student.gender))}</small>`;
     wrap.append(avatar(student.photo, student.name), names);
     person.append(wrap);
     node.append(person);
-    node.insertAdjacentHTML('beforeend', `<td>${esc(studentClassLabel(student.class_key, student.class_label))}</td><td>${esc(student.admno || 'Pending')}</td><td>${esc(student.guardian_count || 0)}</td><td><span class="badge ${student.archived ? 'archived' : 'active'}">${esc(student.lifecycle_status || (student.archived ? 'archived' : 'active'))}</span></td><td></td>`);
+    node.insertAdjacentHTML('beforeend', `<td class="admno">${esc(student.admno || 'Pending')}</td><td><span class="badge ${student.archived ? 'archived' : 'active'}">${esc(student.lifecycle_status || (student.archived ? 'archived' : 'active'))}</span></td><td></td>`);
     if (canProfile(student)) {
       const actions = document.createElement('div');
       actions.className = 'row-actions';

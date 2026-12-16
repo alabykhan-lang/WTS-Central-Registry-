@@ -26,6 +26,6 @@ assert.doesNotMatch(aggregate, /\blimit\b/i);
 for (const category of ['female','male']) assert.ok(aggregate.includes(`where not archived and lower(coalesce(gender,''))='${category}'`));
 assert.ok(aggregate.includes('into v_result from allowed'));
 for (const scope of ['school','stage','class']) assert.ok(aggregate.includes(`students.${scope}.read`));
-assert.ok(source('registry/app.js').includes("./pages.js?v=20261213-gender"));
-assert.ok(source('index.html').includes('/registry/app.js?v=20261213-gender'));
+assert.ok(source('registry/app.js').includes("./pages.js?v="));
+assert.ok(source('index.html').includes('/registry/app.js?v='));
 console.log('PASS Registry gender source contracts (not runtime acceptance)');

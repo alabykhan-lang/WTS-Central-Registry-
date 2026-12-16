@@ -2,7 +2,7 @@
 
 import { studentClassLabel } from './student-display.js?v=20261212-step1-display';
 
-export const state = { context: null, route: 'dashboard', cache: new Map(), request: 0 };
+export const state = { context: null, route: 'students', cache: new Map(), request: 0 };
 export function resetCache() { state.cache.clear(); }
 export function hasCapability(code) {
   const list = state.context?.entitlements?.capabilities || [];
@@ -10,7 +10,7 @@ export function hasCapability(code) {
 }
 export function scopeText() {
   const e = state.context?.entitlements || {};
-  if (e.capabilities?.includes('students.school.read')) return 'School-wide student and staff scope';
+  if (e.capabilities?.includes('*') || e.capabilities?.includes('students.school.read')) return 'School-wide student and staff scope';
   if (e.stageScopes?.length) return `Stage scope: ${e.stageScopes.join(', ')}`;
   if (e.classScopes?.length) return `Allocated class scope: ${e.classScopes.map(key => studentClassLabel(key)).join(', ')}`;
   return 'Profile-only scope until a class or portfolio is assigned';
