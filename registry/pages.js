@@ -456,7 +456,7 @@ export async function loadRegistrations() {
 export async function loadAllocations() {
   const [catalog, data] = await Promise.all([read('catalog'), read('allocations')]);
   allocationSnapshot = { catalog, data };
-  setText('#allocationContext', `${data.current?.academic_session || '—'} · ${data.current?.term || '—'}`);
+  setText('#allocationContext', `${data.current?.academic_session || '—'} · ${data.current?.term || '—'} — Primary: up to two class teachers cover all subjects. Secondary: class teacher and/or subject teachers.`);
   const canManageSchool = hasCapability('allocations.school.manage');
   
   const reportSelect = $('#responsibilityClass');
@@ -503,16 +503,23 @@ export function renderSelectedResponsibilities(classKey) {
   const main = classes.find((item) => item.responsibility === 'class_teacher');
   const assistants = classes.filter((item) => item.responsibility === 'assistant_class_teacher');
   const className = labelClass(classKey, (catalog.classes || []).find((item) => item.class_key === classKey)?.display_name);
-  const classRows = `<tr><td>Class Teacher</td><td>${esc(main?.full_name || 'Not assigned')}</td></tr>${assistants.map((item, index) => `<tr><td>Assistant${assistants.length > 1 ? ` ${index + 1}` : ''}</td><td>${esc(item.full_name || 'Not assigned')}</td></tr>`).join('')}`;
+  const classObj = (catalog.classes || []).find(c => c.class_key === classKey);
+  const isSecondary = classObj && classObj.stage_code === 'secondary';
+  const classRows = isSecondary
+    ? `<tr><td>Class Teacher</td><td>${esc(main?.full_name || 'Not assigned')}</td></tr>${assistants.map((item, index) => `<tr><td>Assistant${assistants.length > 1 ? ` ${index + 1}` : ''}</td><td>${esc(item.full_name || 'Not assigned')}</td></tr>`).join('')}`
+    : `<tr><td>Class Teacher 1</td><td>${esc(main?.full_name || 'Not assigned')}</td></tr><tr><td>Class Teacher 2</td><td>${esc(assistants[0]?.full_name || 'Not assigned')}</td></tr>`;
   const subjectRows = subjects.length
     ? subjects.slice().sort((a, b) => String(a.subject_name || '').localeCompare(String(b.subject_name || ''))).map((item) => `<tr><td>${esc(item.subject_name || `Subject ${item.subject_index}`)}</td><td>${esc(item.full_name || 'Not assigned')}</td></tr>`).join('')
     : '<tr><td colspan="2" class="empty-inline">No subject teachers assigned.</td></tr>';
+  const classTeacherNames = [main?.full_name, ...assistants.map((item) => item.full_name)].filter(Boolean);
+  const primarySubjects = (catalog.subjects || []).filter((item) => item.class_key === classKey && item.active !== false).sort((a, b) => Number(a.subject_index) - Number(b.subject_index));
+  const primaryCoverageRows = primarySubjects.length
+    ? primarySubjects.map((item) => `<tr><td>${esc(item.subject_name || `Subject ${item.subject_index}`)}</td><td>${esc(classTeacherNames.length ? classTeacherNames.join(', ') : 'Not assigned — assign a class teacher')}</td></tr>`).join('')
+    : '<tr><td colspan="2" class="empty-inline">No active subjects for this class.</td></tr>';
   const canManage = hasCapability('allocations.school.manage');
   target.className = 'official-responsibility-sheet';
   target.dataset.classKey = classKey;
-  const classObj = (catalog.classes || []).find(c => c.class_key === classKey);
-    const isSecondary = classObj && classObj.stage_code === 'secondary';
-    target.innerHTML = `<header><img src="/public-school-logo.webp" alt="School logo"><div><small>WAY TO SUCCESS STANDARD SCHOOLS · EJIGBO</small><h2>${esc(className)} Responsibilities</h2><p>${esc(current.academic_session || '')} · ${esc(current.term || '')}</p></div></header><section data-print-section="class"><h3>Class responsibilities</h3><table class="responsibility-table"><thead><tr><th>Responsibility</th><th>Assigned staff</th></tr></thead><tbody>${classRows}</tbody></table></section>${isSecondary ? `<section data-print-section="subjects"><h3>Subject teachers</h3><table class="responsibility-table"><thead><tr><th>Subject</th><th>Assigned teacher</th></tr></thead><tbody>${subjectRows}</tbody></table></section>` : ''}`;
+    target.innerHTML = `<header><img src="/public-school-logo.webp" alt="School logo"><div><small>WAY TO SUCCESS STANDARD SCHOOLS · EJIGBO</small><h2>${esc(className)} Responsibilities</h2><p>${esc(current.academic_session || '')} · ${esc(current.term || '')}</p></div></header><section data-print-section="class"><h3>Class responsibilities</h3><table class="responsibility-table"><thead><tr><th>Responsibility</th><th>Assigned staff</th></tr></thead><tbody>${classRows}</tbody></table></section>${isSecondary ? `<section data-print-section="subjects"><h3>Subject teachers</h3><table class="responsibility-table"><thead><tr><th>Subject</th><th>Assigned teacher</th></tr></thead><tbody>${subjectRows}</tbody></table></section>` : `<section data-print-section="subjects"><h3>Subjects — covered by the class teacher(s)</h3><p class="muted small">Primary classes (Creche–Primary 5) have no subject teachers. The class teacher(s) handle all subjects automatically.</p><table class="responsibility-table"><thead><tr><th>Subject</th><th>Covered by class teacher(s)</th></tr></thead><tbody>${primaryCoverageRows}</tbody></table></section>`}`;
   if (canManage) {
     const controls = document.createElement('div');
     controls.className = 'responsibility-admin-actions no-print';

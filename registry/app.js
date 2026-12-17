@@ -3,7 +3,7 @@
 import { sessionRequest, getSession, registryRequest, uploadSignature, uploadPhoto, profileRequest } from './api-client.js?v=20261209b';
 import { state, resetCache, hasCapability, scopeText } from './state.js?v=20261212-scopefilter';
 import { $, $$, esc, requestId, toast } from './format.js?v=20261212-step1-display';
-import * as pages from './pages.js?v=20261214-staff';
+import * as pages from './pages.js?v=20261217-teacher-model';
 import { studentClassLabel } from './student-display.js?v=20261212-step1-display';
 
 const titles={dashboard:'Dashboard',students:'Pupils & Students',staff:'Staff',allocations:'Allocations',calendar:'Calendar'};
@@ -161,7 +161,7 @@ function recoverSsoOnce(){
   }catch{return false;}
 }
 
-function showError(error) { const code=error?.code || error?.message || 'REGISTRY_REQUEST_FAILED'; toast(code,'error'); if (error?.status===401 && !state.context) lock(); }
+function showError(error) { const raw=error?.code || error?.message || 'REGISTRY_REQUEST_FAILED'; const friendly={PRIMARY_CLASS_TEACHER_LIMIT:'This Primary class already has two class teachers. Remove one before adding another.',PRIMARY_SUBJECTS_COVERED_BY_CLASS_TEACHER:'Primary classes have no subject teachers — the class teacher(s) cover all subjects automatically.'}; const code=friendly[raw] || raw; toast(code,'error'); if (error?.status===401 && !state.context) lock(); }
 function lock() { state.context=null; activeProfile=null; resetCache(); document.body.classList.remove('nav-open'); $('#sidebarToggle')?.setAttribute('aria-expanded','false'); document.body.classList.add('locked'); $('#registryShell').hidden=true; $('#authGate').hidden=false; setSsoPending('Connecting to Staff Portal…','Connecting to your secure school session.'); const returnLink=$('#ssoReturnLink'); if(returnLink){returnLink.href=`${SSO_PORTAL_ORIGIN}/portal/sign-in`;returnLink.textContent='Sign in to Staff Portal';returnLink.hidden=false;} }
 function renderHeader({ actor, academicContext }) {
   $('#actorLine').textContent = [actor?.fullName, actor?.designation || 'Staff'].filter(Boolean).join(' · ');
@@ -342,7 +342,7 @@ function renderProfileDialog(){
 
     
     if(type === 'staff' && hasCapability('allocations.school.manage')) {
-      html += '<section class="profile-section"><div class="section-head"><div><p class="panelEyebrow">DUTIES</p><h3>Assign class & subjects</h3></div></div><form id="profileClassAllocationForm" class="form-grid profile-custom-form"><label>Class<select id="profileAllocationClass" required></select></label><label>Responsibility<select id="profileAllocationResponsibility"><option value="class_teacher">Main class teacher</option><option value="assistant_class_teacher">Assistant teacher</option></select></label><button class="primary" type="submit">Assign class responsibility</button></form><form id="profileSubjectAllocationForm" class="form-grid profile-custom-form"><label>Class<select id="profileSubjectClass" required></select></label><fieldset class="full" id="profileSubjectChoicesFieldset" hidden><legend>Subjects</legend><div id="profileSubjectChoices" class="check-grid"></div></fieldset><button class="primary" type="submit">Assign subject responsibilities</button></form></section>';
+      html += '<section class="profile-section"><div class="section-head"><div><p class="panelEyebrow">DUTIES</p><h3>Assign class & subjects</h3></div></div><form id="profileClassAllocationForm" class="form-grid profile-custom-form"><label>Class<select id="profileAllocationClass" required></select></label><label>Responsibility<select id="profileAllocationResponsibility"><option value="class_teacher">Class teacher</option><option value="assistant_class_teacher">Second class teacher / assistant</option></select></label><button class="primary" type="submit">Assign class responsibility</button><p class="muted small full">Primary (Creche–Primary 5): up to two class teachers cover all subjects — no separate subject allocation needed.</p></form><form id="profileSubjectAllocationForm" class="form-grid profile-custom-form"><label>Class<select id="profileSubjectClass" required></select></label><fieldset class="full" id="profileSubjectChoicesFieldset" hidden><legend>Subjects</legend><div id="profileSubjectChoices" class="check-grid"></div></fieldset><p class="muted small full" id="profileSubjectFormNote" hidden>Primary classes (Creche–Primary 5) have no subject teachers — the class teacher(s) cover all subjects automatically.</p><button class="primary" type="submit" id="profileSubjectSubmit">Assign subject responsibilities</button></form></section>';
     }
     
     target.innerHTML=html;
@@ -374,7 +374,11 @@ function renderProfileDialog(){
              const isSec = classes.find(c => c.class_key === val)?.stage_code === 'secondary';
              const fieldset = document.getElementById('profileSubjectChoicesFieldset');
              const node = document.getElementById('profileSubjectChoices');
+             const note = document.getElementById('profileSubjectFormNote');
+             const submit = document.getElementById('profileSubjectSubmit');
              if(fieldset) fieldset.hidden = !val || !isSec;
+             if(note) note.hidden = !(val && !isSec);
+             if(submit) submit.hidden = !(val && isSec);
              if(node) {
                node.innerHTML = '';
                if(val && isSec) {
@@ -406,6 +410,8 @@ function renderProfileDialog(){
           await write('allocations.subject.set', { classKey: document.getElementById('profileSubjectClass').value, staffId: currentTargetId, subjectIndexes, reason: 'Assigned via Profile' });
           document.getElementById('profileSubjectClass').value = '';
           document.getElementById('profileSubjectChoicesFieldset').hidden = true;
+          document.getElementById('profileSubjectFormNote').hidden = true;
+          document.getElementById('profileSubjectSubmit').hidden = false;
         } catch(e) { /* Error shown by write() */ }
       });
     }
