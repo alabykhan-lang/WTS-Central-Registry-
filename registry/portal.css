@@ -60,7 +60,7 @@ body:not(.locked) .registry-shell {
 .reg-greet strong { display: block; margin-top: 2px; font-size: clamp(16px, 2.8vw, 22px); font-weight: 700; letter-spacing: -.01em; color: #fff; overflow-wrap: anywhere; }
 
 /* Body, tabs, toolbar */
-.reg-body { width: min(1080px, 100%); margin: 0 auto; padding: 0 16px calc(92px + env(safe-area-inset-bottom, 0px)); }
+.reg-body { width: min(1080px, 100%); margin: 0 auto; padding: 0 16px 32px; }
 .reg-tabs { display: flex; gap: 4px; margin-top: 16px; padding: 4px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface); box-shadow: var(--shadow-sm); overflow-x: auto; scrollbar-width: none; }
 .reg-tabs::-webkit-scrollbar { display: none; }
 .reg-tab { flex: 1 0 auto; display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 0 16px; border: 0; border-radius: 999px; background: transparent; color: var(--muted); font-size: 14px; font-weight: 600; white-space: nowrap; width: auto !important; }
@@ -184,7 +184,7 @@ body:not(.locked) .registry-shell {
 
 @media (min-width: 720px) {
   .reg-header { margin-top: 20px; padding: 24px 32px 20px; }
-  .reg-body { padding: 0 24px calc(92px + env(safe-area-inset-bottom, 0px)); }
+  .reg-body { padding: 0 24px 32px; }
   .reg-brand-text strong { font-size: 18px; }
   .reg-crest { width: 48px; height: 48px; }
   .registry-shell .profile-card { grid-template-columns: 140px minmax(0, 1fr); }
@@ -193,11 +193,18 @@ body:not(.locked) .registry-shell {
   .registry-shell .staff-layout { grid-template-columns: minmax(0, 1fr); }
 }
 @media (max-width: 560px) {
+  /* Phone dashboard: learner numbers come first so TOTAL, Pupils and Students are visible
+     before scrolling; the session banner follows them. */
+  .registry-page[data-page="dashboard"].active { display: flex; flex-direction: column; }
+  #dashboardMetrics { order: 1; margin-top: 0; }
+  #dashTerm { order: 2; margin-top: 12px; }
+  .registry-page[data-page="dashboard"] .dash-two { order: 3; }
+  #dashLinks { order: 4; }
   .reg-tabs { display: flex !important; flex-wrap: wrap; gap: 4px; padding: 4px; border-radius: 16px; overflow: visible; }
   .reg-tab { flex: 1 1 30%; min-height: 42px; padding: 0 8px; font-size: 13px; letter-spacing: 0; gap: 6px; }
   .reg-tab svg { display: block; width: 15px; height: 15px; }
   .reg-header { width: calc(100% - 24px); padding: 16px 16px 14px; border-radius: 20px; }
-  .reg-body { padding: 0 12px calc(92px + env(safe-area-inset-bottom, 0px)); }
+  .reg-body { padding: 0 12px 32px; }
   .reg-card { padding: 14px !important; border-radius: 18px !important; }
   .reg-tab { padding: 0 13px; font-size: 13px; }
   .reg-search-btn { display: none; }
@@ -231,6 +238,12 @@ body:not(.locked) .registry-shell {
 .dash-card.is-primary span { color: var(--teal); }
 .dash-card.is-primary strong { color: #fff; }
 .dash-card.is-primary .dash-card-icon { background: rgba(255, 255, 255, .14); color: #fff; }
+.dash-card.is-total { grid-column: 1 / -1; gap: 14px; padding: 18px 20px; background: linear-gradient(125deg, var(--navy) 18%, #134a58 55%, var(--deep) 100%); border-color: transparent; box-shadow: var(--shadow-md); }
+.dash-card.is-total .dash-card-icon { width: 48px; height: 48px; border-radius: 14px; background: rgba(255, 255, 255, .14); color: #fff; }
+.dash-card.is-total .dash-card-icon svg { width: 24px; height: 24px; }
+.dash-card.is-total span { font-size: 12px; color: var(--teal); }
+.dash-card.is-total strong { margin-top: 0; font-size: clamp(32px, 9vw, 38px); line-height: 1.05; color: #fff; }
+.dash-card.is-total small { display: block; margin-top: 2px; font-size: 12px; font-weight: 600; color: rgba(237, 248, 244, .82); }
 .dash-two { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; margin-top: 12px; align-items: start; }
 .dash-two .reg-card { margin: 0; }
 .dash-two h2 { margin: 0 0 4px; font-size: 18px; font-weight: 700; color: var(--navy); }
@@ -261,8 +274,8 @@ body:not(.locked) .registry-shell {
 .wts-module-dock {
   position: fixed; left: 0; right: 0; bottom: 0; z-index: 900;
   display: flex; align-items: stretch;
-  height: calc(58px + env(safe-area-inset-bottom, 0px));
-  padding: 0 env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px) env(safe-area-inset-left, 0px);
+  height: calc(58px + var(--wts-safe-bottom, env(safe-area-inset-bottom, 0px)));
+  padding: 0 var(--wts-safe-right, env(safe-area-inset-right, 0px)) var(--wts-safe-bottom, env(safe-area-inset-bottom, 0px)) var(--wts-safe-left, env(safe-area-inset-left, 0px));
   background: #1a2a4a; border-top: 1px solid rgba(125, 212, 176, .4);
   box-shadow: 0 -4px 20px rgba(26, 42, 74, .2);
   box-sizing: border-box;
@@ -280,3 +293,8 @@ body:not(.locked) .registry-shell {
 .wts-module-dock a:focus-visible { outline: 2px solid #7dd4b0; outline-offset: -3px; }
 @media print { .wts-module-dock { display: none !important; } }
 @media (prefers-reduced-motion: reduce) { .wts-module-dock a { transition: none; } }
+
+/* Keep the module dock clear of the last row on every page: content scrolling ends above
+   the bar because body padding reserves bar height + safe area (see registry-v2.css). */
+.registry-shell { scroll-padding-bottom: calc(58px + var(--wts-safe-bottom, env(safe-area-inset-bottom, 0px)) + 24px); }
+#toasts { bottom: calc(58px + var(--wts-safe-bottom, env(safe-area-inset-bottom, 0px)) + 12px); }

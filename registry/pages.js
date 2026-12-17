@@ -99,12 +99,17 @@ const DASH_ICONS = {
   allocations: '<rect width="7" height="7" x="3" y="3" rx="1"/><rect width="7" height="7" x="14" y="3" rx="1"/><rect width="7" height="7" x="14" y="14" rx="1"/><rect width="7" height="7" x="3" y="14" rx="1"/>',
   calendar: '<rect width="18" height="18" x="3" y="4" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/>',
   clock: '<circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/>',
+  total: '<path d="M12 2 2 7l10 5 10-5-10-5Z"/><path d="m2 12 10 5 10-5"/><path d="m2 17 10 5 10-5"/>',
 };
 function dashIcon(name) {
   return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${DASH_ICONS[name] || ''}</svg>`;
 }
 function dashCard(icon, label, value, primary) {
   return `<article class="dash-card${primary ? ' is-primary' : ''}"><span class="dash-card-icon">${dashIcon(icon)}</span><div><span>${esc(label)}</span><strong>${esc(String(value))}</strong></div></article>`;
+}
+// Whole-school learner total: always the sum of the Pupils and Students cards beside it.
+function dashTotalCard(total) {
+  return `<article class="dash-card is-total"><span class="dash-card-icon">${dashIcon('total')}</span><div><span>Total</span><strong>${esc(String(total))}</strong><small>Pupils + Students</small></div></article>`;
 }
 export async function loadDashboard() {
   const metrics = clear('#dashboardMetrics');
@@ -144,8 +149,9 @@ export async function loadDashboard() {
   const isSec = (key) => /^(jss|ss)/i.test(String(key || ''));
   const classCards = Array.isArray(summary?.classCards) ? summary.classCards : [];
   // Creche/KG/Nursery/Primary are pupils; JSS 1 to SS3 are students.
-  let pupilCount = 0, studentCount = 0;
+  let pupilCount = 0, studentCount = 0, hasLevelSplit = false;
   if (classCards.length) {
+    hasLevelSplit = true;
     for (const item of classCards) {
       const t = Number(item.total) || 0;
       if (isSec(item.classKey)) studentCount += t; else pupilCount += t;
@@ -153,13 +159,19 @@ export async function loadDashboard() {
   } else if (summary && Number.isSafeInteger(total)) {
     const stages = ['early_childhood', 'primary', 'secondary'].map(valueOf);
     if (stages.every((v) => Number.isSafeInteger(v))) {
+      hasLevelSplit = true;
       pupilCount = stages[0] + stages[1]; studentCount = stages[2];
     }
   }
+  // With no level breakdown in scope, the whole count sits on the Pupils card so
+  // TOTAL still equals Pupils + Students.
+  if (summary && Number.isSafeInteger(total) && !hasLevelSplit) { pupilCount = total; studentCount = 0; }
+  const learnerTotal = hasLevelSplit ? pupilCount + studentCount : total;
   const cardHtml = [];
+  if (summary && Number.isSafeInteger(learnerTotal)) cardHtml.push(dashTotalCard(learnerTotal));
   if (summary && Number.isSafeInteger(total)) {
-    cardHtml.push(dashCard('users', 'Pupils', pupilCount, true));
-    cardHtml.push(dashCard('graduate', 'Students', studentCount));
+    cardHtml.push(dashCard('users', 'Pupils', pupilCount, false));
+    cardHtml.push(dashCard('students', 'Students', studentCount));
     if (Number.isSafeInteger(male)) cardHtml.push(dashCard('male', 'Males', male));
     if (Number.isSafeInteger(female)) cardHtml.push(dashCard('female', 'Females', female));
     if (Number.isSafeInteger(unknown) && unknown > 0) cardHtml.push(dashCard('unknown', 'Unknown', unknown));

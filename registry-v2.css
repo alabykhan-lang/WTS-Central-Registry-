@@ -56,7 +56,7 @@ html.sso-requested body.locked #loginForm > .staff-registration-cta { display: n
 #staffRows tr.clickable-row{cursor:pointer}
 #staffRows tr.clickable-row:hover{background:#f3f8fb}
 :root {
-  --wts-bar-h: 46px;
+  --wts-bar-h: 58px;
   --wts-safe-top: env(safe-area-inset-top, 0px);
   --wts-safe-bottom: env(safe-area-inset-bottom, 0px);
 }
@@ -111,16 +111,16 @@ nav.wts-global-portal-nav {
   font-family: Arial, sans-serif;
 }
 body {
-  padding-bottom: 44px !important;
+  padding-bottom: calc(var(--wts-bar-h) + var(--wts-safe-bottom) + 24px) !important;
 }
 
-/* ---- Bottom bars: one height value drives everything ---------------------
-   The shared Dashboard / Registry / Results bar is fixed at --wts-bar-h.
-   The Registry has its own section menu stacked directly on top of it, the
-   same way the Result Portal does, so page content must clear both. */
+/* ---- Bottom bar clearance: one height value drives everything -----------
+   The shared Dashboard / Registry / Results dock (.wts-module-dock) sits at
+   58px + safe area. Body padding reserves that bar plus a 24px gap so the last
+   row on every Registry page scrolls fully clear of it. */
 body,
 body:not(.locked) {
-  padding-bottom: calc(var(--wts-bar-h) + var(--wts-safe-bottom) + 12px) !important;
+  padding-bottom: calc(var(--wts-bar-h) + var(--wts-safe-bottom) + 24px) !important;
 }
 .registry-sidebar {
   padding-bottom: calc(var(--wts-bar-h) + 32px) !important;
@@ -165,7 +165,7 @@ body:not(.locked) {
     background: rgba(214,168,79,.16);
   }
   body:not(.locked) {
-    padding-bottom: calc(var(--wts-bar-h) + var(--wts-safe-bottom) + 56px) !important;
+    padding-bottom: calc(var(--wts-bar-h) + var(--wts-safe-bottom) + 24px) !important;
   }
   .registry-sidebar {
     height: 100vh !important;
