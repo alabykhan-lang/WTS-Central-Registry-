@@ -55,7 +55,7 @@ body:not(.locked) .portalIntro{display:none!important}
     </div>
   </div>
   <div class="portalIntro__wordmark"><span class="portalIntro__word" id="pintroW1">Central</span> <span class="portalIntro__word" id="pintroW2">Registry</span></div>
-  <p class="portalIntro__sub" id="pintroSub">Student records &middot; Roster &middot; Registration<br>Way to Success &middot; Ejigbo</p>
+  <p class="portalIntro__sub" id="pintroSub">Pupil &amp; student records &middot; Roster &middot; Registration<br>Way to Success &middot; Ejigbo</p>
   <button class="portalIntro__skip" type="button" id="pintroSkip">Skip</button>
 </div>
 <script>
@@ -168,25 +168,25 @@ body:not(.locked) .portalIntro{display:none!important}
 
       <section class="registry-page" data-page="students">
         <div class="reg-page-head">
-          <div><p class="muted">Pupil records in your permitted scope.</p></div>
-          <button class="primary reg-admit" id="newStudentButton" type="button">Admit pupil</button>
+          <div><p class="muted">Pupil and student records in your permitted scope.</p></div>
+          <button class="primary reg-admit" id="newStudentButton" type="button">Admit pupil / student</button>
         </div>
         <div class="reg-card">
           <div class="student-search-row">
             <div class="reg-search">
               <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
-              <input id="studentSearch" type="search" placeholder="Search pupils" aria-label="Search students">
+              <input id="studentSearch" type="search" placeholder="Search pupils &amp; students" aria-label="Search pupils and students">
             </div>
             <select id="studentStatus" class="reg-select" aria-label="Status filter"><option value="active">Active</option><option value="">All statuses</option><option value="archived">Archived</option><option value="graduated">Graduated</option><option value="transferred">Transferred</option><option value="withdrawn">Withdrawn</option></select>
             <button class="ghost reg-search-btn" id="studentSearchButton" type="button">Search</button>
           </div>
           <div class="class-chips" id="studentClassChips" role="group" aria-label="Filter by class"></div>
           <select id="studentClass" class="reg-hidden-select" aria-label="Class filter"><option value="">All permitted classes</option></select>
-          <div class="student-class-prompt" id="studentPrompt"><img src="/public-school-logo.webp" alt=""><h3>Student records are loading</h3><p>Only records permitted for your account will appear here.</p></div>
+          <div class="student-class-prompt" id="studentPrompt"><img src="/public-school-logo.webp" alt=""><h3>Pupil and student records are loading</h3><p>Only pupils and students permitted for your account will appear here.</p></div>
           <div class="student-results" id="studentResults" hidden>
-            <div class="table-wrap"><table class="student-table"><thead><tr><th>Student</th><th>Admission no.</th><th>Status</th><th><span class="sr-only">Actions</span></th></tr></thead><tbody id="studentRows"></tbody></table></div>
-            <div class="empty" id="studentEmpty" hidden>No students found.</div>
-            <nav id="studentPagination" class="student-pagination" aria-label="Student result pages" hidden>
+            <div class="table-wrap"><table class="student-table"><thead><tr><th>Pupil / Student</th><th>Admission no.</th><th>Status</th><th><span class="sr-only">Actions</span></th></tr></thead><tbody id="studentRows"></tbody></table></div>
+            <div class="empty" id="studentEmpty" hidden>No pupils or students found.</div>
+            <nav id="studentPagination" class="student-pagination" aria-label="Pupil and student result pages" hidden>
               <span id="studentCount" role="status" aria-live="polite"></span>
               <div class="row-actions"><button id="studentPrevious" class="ghost" type="button">Previous</button><button id="studentNext" class="ghost" type="button">Next</button></div>
             </nav>
@@ -204,6 +204,20 @@ body:not(.locked) .portalIntro{display:none!important}
   <dialog id="recordDialog"><form method="dialog" id="recordForm"><h2 id="dialogTitle">Record</h2><div id="dialogBody" class="form-grid"></div><div id="dialogError" class="auth-error" role="alert"></div><div class="dialog-actions"><button class="ghost" value="cancel" formnovalidate>Cancel</button><button class="primary" id="dialogSave" value="default">Save</button></div></form></dialog>
   <dialog id="allocationEndDialog"><form method="dialog" id="allocationEndForm"><h2>End allocation</h2><p id="allocationEndIntro" class="muted"></p><div id="allocationEndError" class="auth-error" role="alert"></div><div class="dialog-actions"><button class="ghost" value="cancel" formnovalidate>Cancel</button><button class="primary" value="default">End allocation</button></div></form></dialog>
   <dialog id="profileDialog"><div class="profile-dialog-card"><div class="section-head"><div><p class="panelEyebrow">PROFILE</p><h2 id="profileDialogTitle">Profile</h2><p id="profileDialogIntro" class="muted"></p></div><button class="ghost" id="profileDialogClose" type="button">Close</button></div><div id="profileDialogBody"></div></div></dialog>
+  <nav class="wts-module-dock" aria-label="School modules">
+    <a href="https://wts-school-platform.vercel.app/workspace">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="7" height="9" x="3" y="3" rx="1"/><rect width="7" height="5" x="14" y="3" rx="1"/><rect width="7" height="9" x="14" y="12" rx="1"/><rect width="7" height="7" x="3" y="16" rx="1"/></svg>
+      <span>Dashboard</span>
+    </a>
+    <a href="https://wts-central-registry.vercel.app/?sso=1&amp;handoff=20261020a" aria-current="page">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 6a2 2 0 0 1 2-2h5l2 2h9a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2z"/></svg>
+      <span>Registry</span>
+    </a>
+    <a href="https://wts-result-system.vercel.app/portal_core.html?sso=1&amp;handoff=20261020a">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>
+      <span>Results</span>
+    </a>
+  </nav>
   <div id="toasts" aria-live="polite"></div>
   <script type="module" src="/registry/app.js?v=20261217-dashboard"></script>
 </body>

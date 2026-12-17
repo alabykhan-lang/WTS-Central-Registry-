@@ -10,7 +10,7 @@ export function hasCapability(code) {
 }
 export function scopeText() {
   const e = state.context?.entitlements || {};
-  if (e.capabilities?.includes('*') || e.capabilities?.includes('students.school.read')) return 'School-wide student and staff scope';
+  if (e.capabilities?.includes('*') || e.capabilities?.includes('students.school.read')) return 'School-wide pupil and student records · staff scope';
   if (e.stageScopes?.length) return `Stage scope: ${e.stageScopes.join(', ')}`;
   if (e.classScopes?.length) return `Allocated class scope: ${e.classScopes.map(key => studentClassLabel(key)).join(', ')}`;
   return 'Profile-only scope until a class or portfolio is assigned';

@@ -34,7 +34,8 @@ test('counts flag the returned subset when the authorized response reaches its c
 });
 test('capped zero-match responses keep the subset count visible and qualify emptiness', () => {
  assert.match(students, /if \(pagination\) pagination.hidden = filtered.length === 0 && data.students.length < 1000;/);
- assert.match(students, /emptyNode.textContent = data.students.length >= 1000 \? 'No matching students in returned subset; more permitted pupils may exist\. Please narrow search to try again\.' : 'No students found in your permitted scope\.';/);
+ assert.match(students, /No matching pupils or students in the returned subset; more permitted records may exist\. Narrow the search to try again\./);
+ assert.match(students, /No pupils or students found in your permitted scope\./);
  assert.match(students, /emptyNode.hidden = filtered.length > 0/);
  assert.match(students, /previous.disabled = studentPage <= 1/);
  assert.match(students, /next.disabled = studentPage >= totalPages/);

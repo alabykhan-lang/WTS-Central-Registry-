@@ -89,6 +89,7 @@ function renderClassChips() {
 
 const DASH_ICONS = {
   users: '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>',
+  graduate: '<path d="M22 10v6M2 10l10-5 10 5-10 5z"/><path d="M6 12v5c3 3 9 3 12 0v-5"/>',
   male: '<circle cx="10" cy="14" r="6"/><path d="M14.5 9.5 21 3M15 3h6v6"/>',
   female: '<circle cx="12" cy="8" r="5"/><path d="M12 13v8M9 17h6"/>',
   unknown: '<circle cx="12" cy="12" r="10"/><path d="M9.1 9a3 3 0 0 1 5.8 1c0 2-3 2-3 4M12 17h.01"/>',
@@ -140,9 +141,25 @@ export async function loadDashboard() {
   const male = valueOf('male');
   const female = valueOf('female');
   const unknown = valueOf('unknown');
+  const isSec = (key) => /^(jss|ss)/i.test(String(key || ''));
+  const classCards = Array.isArray(summary?.classCards) ? summary.classCards : [];
+  // Creche/KG/Nursery/Primary are pupils; JSS 1 to SS3 are students.
+  let pupilCount = 0, studentCount = 0;
+  if (classCards.length) {
+    for (const item of classCards) {
+      const t = Number(item.total) || 0;
+      if (isSec(item.classKey)) studentCount += t; else pupilCount += t;
+    }
+  } else if (summary && Number.isSafeInteger(total)) {
+    const stages = ['early_childhood', 'primary', 'secondary'].map(valueOf);
+    if (stages.every((v) => Number.isSafeInteger(v))) {
+      pupilCount = stages[0] + stages[1]; studentCount = stages[2];
+    }
+  }
   const cardHtml = [];
   if (summary && Number.isSafeInteger(total)) {
-    cardHtml.push(dashCard('users', 'Total pupils', total, true));
+    cardHtml.push(dashCard('users', 'Pupils', pupilCount, true));
+    cardHtml.push(dashCard('graduate', 'Students', studentCount));
     if (Number.isSafeInteger(male)) cardHtml.push(dashCard('male', 'Males', male));
     if (Number.isSafeInteger(female)) cardHtml.push(dashCard('female', 'Females', female));
     if (Number.isSafeInteger(unknown) && unknown > 0) cardHtml.push(dashCard('unknown', 'Unknown', unknown));
@@ -155,18 +172,19 @@ export async function loadDashboard() {
   if (suspendedCount > 0) cardHtml.push(dashCard('suspended', 'Suspended staff', suspendedCount));
   if (metrics) metrics.innerHTML = cardHtml.length ? cardHtml.join('') : '<div class="dash-empty" style="grid-column:1/-1">No summary data is available for your account.</div>';
 
-  // Per-class summary within the same permitted pupil scope.
-  const classCards = Array.isArray(summary?.classCards) ? summary.classCards : [];
+  // Per-class summary within the same permitted scope.
   const maxTotal = Math.max(1, ...classCards.map((item) => Number(item.total) || 0));
   if (classNode) {
     if (classCards.length) {
-      classNode.innerHTML = `<h2>Pupils per class</h2><p class="dash-sub">${esc(scopeText())} · ${classCards.length} ${classCards.length === 1 ? 'class' : 'classes'}</p>` +
+      classNode.innerHTML = `<h2>Pupils and students per class</h2><p class="dash-sub">${esc(scopeText())} · ${classCards.length} ${classCards.length === 1 ? 'class' : 'classes'}</p>` +
         classCards.map((item) => {
           const t = Number(item.total) || 0, f = Number(item.female) || 0, m = Number(item.male) || 0;
-          return `<div class="dash-class-row"><strong>${esc(studentClassLabel(item.classKey, item.label))}</strong><span>${t} pupils · ${m} M · ${f} F</span><div class="bar"><i style="width:${Math.max(t ? 4 : 0, Math.round((t / maxTotal) * 100))}%"></i></div></div>`;
+          const secondary = isSec(item.classKey);
+          const word = t === 1 ? (secondary ? 'student' : 'pupil') : (secondary ? 'students' : 'pupils');
+          return `<div class="dash-class-row"><strong>${esc(studentClassLabel(item.classKey, item.label))}</strong><span>${t} ${word} · ${m} M · ${f} F</span><div class="bar"><i style="width:${Math.max(t ? 4 : 0, Math.round((t / maxTotal) * 100))}%"></i></div></div>`;
         }).join('');
     } else {
-      classNode.innerHTML = '<h2>Pupils per class</h2><p class="dash-sub">' + esc(summary?.message || 'No pupil classes are visible in your current scope.') + '</p>';
+      classNode.innerHTML = '<h2>Pupils and students per class</h2><p class="dash-sub">' + esc(summary?.mode === 'profile' ? 'You are not currently assigned a pupil or student scope.' : (summary?.message || 'No pupils or students are visible in your current scope.')) + '</p>';
     }
   }
   if (staffNode) {
@@ -176,7 +194,7 @@ export async function loadDashboard() {
         : '<div class="dash-empty">Staff summary is unavailable for this account.</div>');
   }
   const links = [];
-  if (canStudents) links.push(['students', 'Students', 'Search pupil records, filter by class and open a pupil profile.']);
+  if (canStudents) links.push(['students', 'Pupils & Students', 'Search pupil and student records, filter by class and open a profile.']);
   links.push(['staff', 'Staff', 'View the staff directory, your profile and staff account controls.']);
   if (hasCapability('allocations.school.manage')) links.push(['allocations', 'Allocations', 'See class-teacher and subject responsibilities, ready to print.']);
   if (hasCapability('academic_calendar.manage')) links.push(['calendar', 'Calendar', 'Review the official session and term, and manage term transitions.']);
@@ -187,6 +205,11 @@ export async function loadDashboard() {
   });
 }
 
+function registryLevelWord(classKey) {
+  const key = String(classKey || '').toLowerCase();
+  if (!key) return 'pupils & students';
+  return /^(jss|ss)/.test(key) ? 'students' : 'pupils';
+}
 const STUDENT_PAGE_SIZE = 50;
 let studentRequest = 0;
 let studentPage = 1;
@@ -309,9 +332,9 @@ export async function loadStudents(page = 1) {
     rows?.replaceChildren(fragment);
     if (prompt) prompt.hidden = true;
     if (results) results.hidden = false;
-    if (emptyNode) { emptyNode.textContent = data.students.length >= 1000 ? 'No matching students in returned subset; more permitted pupils may exist. Please narrow search to try again.' : 'No students found in your permitted scope.'; emptyNode.hidden = filtered.length > 0; }
-    const subsetCaveat = data.students.length >= 1000 ? ' · Counts cover the returned subset only; more permitted pupils may exist.' : '';
-    setText('#studentCount', (filtered.length ? `${start + 1}–${Math.min(start + STUDENT_PAGE_SIZE, filtered.length)} of ${filtered.length} pupils · Page ${studentPage} of ${totalPages}` : '0 pupils') + subsetCaveat);
+    if (emptyNode) { emptyNode.textContent = data.students.length >= 1000 ? 'No matching pupils or students in the returned subset; more permitted records may exist. Narrow the search to try again.' : 'No pupils or students found in your permitted scope.'; emptyNode.hidden = filtered.length > 0; }
+    const subsetCaveat = data.students.length >= 1000 ? ' · Counts cover the returned subset only; more permitted records may exist.' : '';
+    setText('#studentCount', (filtered.length ? `${start + 1}–${Math.min(start + STUDENT_PAGE_SIZE, filtered.length)} of ${filtered.length} ${registryLevelWord(classKey)} · Page ${studentPage} of ${totalPages}` : `0 ${registryLevelWord(classKey)}`) + subsetCaveat);
     if (pagination) pagination.hidden = filtered.length === 0 && data.students.length < 1000;
     const previous = $('#studentPrevious');
     const next = $('#studentNext');
