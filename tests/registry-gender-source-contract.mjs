@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 const source = p => readFileSync(new URL('../' + p, import.meta.url), 'utf8');
 const pages = source('registry/pages.js');
-assert.match(pages, /dashboardGenderCards\(data\.cards\)/, 'dashboard must add Unknown from server aggregate cards');
+assert.match(pages, /dashboardGenderCards\(summary\.cards\)/, 'dashboard must add Unknown from server aggregate cards');
 assert.match(pages, /studentGenderLabel\(student\.gender\)/, 'directory must normalize every gender');
 const gender = source('registry/gender-display.js');
 assert.match(gender, /case 'female': return 'Female'/);

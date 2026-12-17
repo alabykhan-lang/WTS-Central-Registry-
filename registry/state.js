@@ -2,7 +2,7 @@
 
 import { studentClassLabel } from './student-display.js?v=20261212-step1-display';
 
-export const state = { context: null, route: 'students', cache: new Map(), request: 0 };
+export const state = { context: null, route: 'dashboard', cache: new Map(), request: 0 };
 export function resetCache() { state.cache.clear(); }
 export function hasCapability(code) {
   const list = state.context?.entitlements?.capabilities || [];

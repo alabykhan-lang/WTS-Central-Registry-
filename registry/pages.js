@@ -1,7 +1,7 @@
 'use strict';
 
 import { registryRequest, profileRequest } from './api-client.js?v=20261209b';
-import { state, hasCapability } from './state.js?v=20261212-scopefilter';
+import { state, hasCapability, scopeText } from './state.js?v=20261212-scopefilter';
 import { $, esc, labelClass, formatDate, setText } from './format.js?v=20261212-step1-display';
 import { studentClassLabel, studentMatchesClass } from './student-display.js?v=20261212-step1-display';
 import { dashboardGenderCards, studentGenderLabel } from './gender-display.js?v=20261213-gender';
@@ -87,43 +87,104 @@ function renderClassChips() {
   [...select.options].forEach((option) => { if (option.value) make(option.value, option.textContent); });
 }
 
+const DASH_ICONS = {
+  users: '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>',
+  male: '<circle cx="10" cy="14" r="6"/><path d="M14.5 9.5 21 3M15 3h6v6"/>',
+  female: '<circle cx="12" cy="8" r="5"/><path d="M12 13v8M9 17h6"/>',
+  unknown: '<circle cx="12" cy="12" r="10"/><path d="M9.1 9a3 3 0 0 1 5.8 1c0 2-3 2-3 4M12 17h.01"/>',
+  staff: '<rect width="20" height="14" x="2" y="7" rx="2"/><path d="M16 21V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"/>',
+  suspended: '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="m17 11 5 5m0-5-5 5"/>',
+  students: '<path d="M22 10v6M2 10l10-5 10 5-10 5z"/><path d="M6 12v5c3 3 9 3 12 0v-5"/>',
+  allocations: '<rect width="7" height="7" x="3" y="3" rx="1"/><rect width="7" height="7" x="14" y="3" rx="1"/><rect width="7" height="7" x="14" y="14" rx="1"/><rect width="7" height="7" x="3" y="14" rx="1"/>',
+  calendar: '<rect width="18" height="18" x="3" y="4" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/>',
+  clock: '<circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/>',
+};
+function dashIcon(name) {
+  return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${DASH_ICONS[name] || ''}</svg>`;
+}
+function dashCard(icon, label, value, primary) {
+  return `<article class="dash-card${primary ? ' is-primary' : ''}"><span class="dash-card-icon">${dashIcon(icon)}</span><div><span>${esc(label)}</span><strong>${esc(String(value))}</strong></div></article>`;
+}
 export async function loadDashboard() {
-  const data = await read('dashboard');
   const metrics = clear('#dashboardMetrics');
-  dashboardGenderCards(data.cards)
-    .filter((metric) => metric.key !== 'archived' && metric.label !== 'Archived students')
-    .forEach((metric) => {
-      const node = document.createElement('article');
-      node.className = 'metric-card';
-      const label = document.createElement('span');
-      label.textContent = metric.label;
-      const value = document.createElement('strong');
-      value.textContent = String(metric.value ?? 0);
-      node.append(label, value);
-      metrics?.append(node);
-    });
-  if (!metrics?.children.length) {
-    const profileCard = document.createElement('article');
-    profileCard.className = 'metric-card';
-    profileCard.style.cursor = 'pointer';
-    profileCard.onclick = () => window.RegistryApp?.loadRoute('staff');
-    const label = document.createElement('span');
-    label.textContent = 'My Profile & Staff Directory';
-    const value = document.createElement('strong');
-    value.textContent = state.context?.actor?.staffNumber || 'Active';
-    profileCard.append(label, value);
-    metrics?.append(profileCard);
-
-    const statusCard = document.createElement('article');
-    statusCard.className = 'metric-card';
-    const statusLabel = document.createElement('span');
-    statusLabel.textContent = 'Registry Access Scope';
-    const statusValue = document.createElement('strong');
-    statusValue.style.fontSize = '18px';
-    statusValue.textContent = data.message || 'Staff Profile & Directory Scope';
-    statusCard.append(statusLabel, statusValue);
-    metrics?.append(statusCard);
+  const termNode = clear('#dashTerm');
+  const classNode = clear('#dashClasses');
+  const staffNode = clear('#dashStaff');
+  const linksNode = clear('#dashLinks');
+  if (metrics) metrics.innerHTML = '<div class="dash-empty" style="grid-column:1/-1">Loading your school summary…</div>';
+  const canStudents = hasCapability('students.school.read') || hasCapability('students.stage.read') || hasCapability('students.class.read');
+  const canManageStaff = hasCapability('portfolio.manage');
+  const [summary, staffData, suspendedData] = await Promise.all([
+    canStudents ? read('dashboard').catch(() => null) : null,
+    read('staff', { search: '', status: 'active' }).catch(() => null),
+    canManageStaff ? profileRequest({ action: 'staff.list' }).catch(() => null) : null,
+  ]);
+  // Term and countdown from the authoritative Registry session context.
+  const ac = state.context?.academicContext || {};
+  const session = ac.session || 'Session unavailable';
+  const term = ac.term || 'Term unavailable';
+  const termText = `${session} · ${term}`;
+  let countdown = '';
+  if (ac.session === '2026/2027' && ac.term === '1st Term') {
+    const today = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Africa/Lagos' }).format(new Date());
+    const days = Math.round((Date.parse('2027-01-04T00:00:00Z') - Date.parse(`${today}T00:00:00Z`)) / 86400000);
+    if (days === 0) countdown = 'Resumption is today — 2nd Term';
+    else if (days > 0) countdown = `2nd Term in ${days} ${days === 1 ? 'day' : 'days'}`;
   }
+  if (termNode) termNode.innerHTML = `<div><p class="panelEyebrow">CURRENT SESSION</p><h2>${esc(termText)}</h2></div>${countdown ? `<span class="dash-countdown">${dashIcon('clock')}${esc(countdown)}</span>` : ''}`;
+
+  // Pupil totals: use the same scoped, unbounded dashboard CTE as the student directory.
+  const cards = summary ? dashboardGenderCards(summary.cards) : [];
+  const valueOf = (key) => cards.find((card) => card.key === key)?.value;
+  const total = valueOf('active');
+  const male = valueOf('male');
+  const female = valueOf('female');
+  const unknown = valueOf('unknown');
+  const cardHtml = [];
+  if (summary && Number.isSafeInteger(total)) {
+    cardHtml.push(dashCard('users', 'Total pupils', total, true));
+    if (Number.isSafeInteger(male)) cardHtml.push(dashCard('male', 'Males', male));
+    if (Number.isSafeInteger(female)) cardHtml.push(dashCard('female', 'Females', female));
+    if (Number.isSafeInteger(unknown) && unknown > 0) cardHtml.push(dashCard('unknown', 'Unknown', unknown));
+  }
+  const staffRows = Array.isArray(staffData?.staff) ? staffData.staff : [];
+  const staffActive = staffRows.filter((item) => (item.employment_status || 'active') === 'active' && (item.registration_status || 'active') === 'active').length;
+  const suspendedRows = Array.isArray(suspendedData?.staff) ? suspendedData.staff : [];
+  const suspendedCount = suspendedRows.length;
+  if (staffData) cardHtml.push(dashCard('staff', 'Active staff', staffActive));
+  if (suspendedCount > 0) cardHtml.push(dashCard('suspended', 'Suspended staff', suspendedCount));
+  if (metrics) metrics.innerHTML = cardHtml.length ? cardHtml.join('') : '<div class="dash-empty" style="grid-column:1/-1">No summary data is available for your account.</div>';
+
+  // Per-class summary within the same permitted pupil scope.
+  const classCards = Array.isArray(summary?.classCards) ? summary.classCards : [];
+  const maxTotal = Math.max(1, ...classCards.map((item) => Number(item.total) || 0));
+  if (classNode) {
+    if (classCards.length) {
+      classNode.innerHTML = `<h2>Pupils per class</h2><p class="dash-sub">${esc(scopeText())} · ${classCards.length} ${classCards.length === 1 ? 'class' : 'classes'}</p>` +
+        classCards.map((item) => {
+          const t = Number(item.total) || 0, f = Number(item.female) || 0, m = Number(item.male) || 0;
+          return `<div class="dash-class-row"><strong>${esc(studentClassLabel(item.classKey, item.label))}</strong><span>${t} pupils · ${m} M · ${f} F</span><div class="bar"><i style="width:${Math.max(t ? 4 : 0, Math.round((t / maxTotal) * 100))}%"></i></div></div>`;
+        }).join('');
+    } else {
+      classNode.innerHTML = '<h2>Pupils per class</h2><p class="dash-sub">' + esc(summary?.message || 'No pupil classes are visible in your current scope.') + '</p>';
+    }
+  }
+  if (staffNode) {
+    staffNode.innerHTML = '<h2>Staff summary</h2><p class="dash-sub">From the staff records visible to your account.</p>' +
+      (staffData
+        ? `<div class="dash-staff-list"><div class="dash-staff-row"><span>Active staff</span><strong>${staffActive}</strong></div><div class="dash-staff-row"><span>Suspended staff</span><strong>${suspendedCount}</strong></div></div>`
+        : '<div class="dash-empty">Staff summary is unavailable for this account.</div>');
+  }
+  const links = [];
+  if (canStudents) links.push(['students', 'Students', 'Search pupil records, filter by class and open a pupil profile.']);
+  links.push(['staff', 'Staff', 'View the staff directory, your profile and staff account controls.']);
+  if (hasCapability('allocations.school.manage')) links.push(['allocations', 'Allocations', 'See class-teacher and subject responsibilities, ready to print.']);
+  if (hasCapability('academic_calendar.manage')) links.push(['calendar', 'Calendar', 'Review the official session and term, and manage term transitions.']);
+  if (linksNode) linksNode.innerHTML = links.map(([route, label, text]) =>
+    `<button type="button" class="dash-link" data-dashboard-route="${route}"><span class="dash-card-icon">${dashIcon(route)}</span><span><b>${esc(label)}</b><small>${esc(text)}</small></span></button>`).join('');
+  linksNode?.querySelectorAll('[data-dashboard-route]').forEach((button) => {
+    button.addEventListener('click', () => window.RegistryApp?.loadRoute(button.dataset.dashboardRoute));
+  });
 }
 
 const STUDENT_PAGE_SIZE = 50;

@@ -15,13 +15,13 @@ const [html, app, pages, client, endpoint, business, profileSql] = await Promise
 
 assert.deepEqual(
   [...html.matchAll(/data-route="([^"]+)"/g)].map((match) => match[1]),
-  ['students', 'staff', 'allocations', 'calendar'],
+  ['dashboard', 'students', 'staff', 'allocations', 'calendar'],
 );
 assert.doesNotMatch(html, /data-page="portalAccess"|data-page="portfolio"|data-route="portalAccess"|data-route="portfolio"/);
 assert.doesNotMatch(app, /loadPortalAccess|loadPortfolio|selectedPersonId/);
 assert.doesNotMatch(pages, /loadPortalAccess|loadPortfolio|data-portfolio-tab|portfolioRows/);
 assert.doesNotMatch(html, /dashboardClasses|Classes you can open/);
-assert.doesNotMatch(pages, /dashboardClasses|classCards|Open class/);
+assert.doesNotMatch(pages, /dashboardClasses|Open class/);
 assert.match(html, /id="profileDialog"/);
 assert.match(app, /profileDepartmentForm/);
 assert.match(app, /profileCustomPortfolioForm/);
