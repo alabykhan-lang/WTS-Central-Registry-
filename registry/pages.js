@@ -185,15 +185,37 @@ export async function loadDashboard() {
   if (metrics) metrics.innerHTML = cardHtml.length ? cardHtml.join('') : '<div class="dash-empty" style="grid-column:1/-1">No summary data is available for your account.</div>';
 
   // Per-class summary within the same permitted scope.
-  const maxTotal = Math.max(1, ...classCards.map((item) => Number(item.total) || 0));
+  // SS2/SS3: one class row each; departments only on click (breakdown).
+  const groupedCards = [];
+  const deptGroups = {};
+  for (const item of classCards) {
+    const match = String(item.classKey || '').toLowerCase().match(/^(ss[23])[-_ ]/);
+    if (match) { (deptGroups[match[1]] ||= []).push(item); }
+    else groupedCards.push(item);
+  }
+  for (const key of ['ss2', 'ss3']) {
+    const parts = deptGroups[key];
+    if (!parts?.length) continue;
+    const sum = (field) => parts.reduce((acc, item) => acc + (Number(item[field]) || 0), 0);
+    const idx = groupedCards.findIndex((item) => String(item.classKey || '').toLowerCase() > key);
+    const row = { classKey: key, label: key === 'ss2' ? 'SS 2' : 'SS 3', total: sum('total'), male: sum('male'), female: sum('female'), departments: parts };
+    if (idx === -1) groupedCards.push(row); else groupedCards.splice(idx, 0, row);
+  }
+  const maxTotal = Math.max(1, ...groupedCards.map((item) => Number(item.total) || 0));
   if (classNode) {
-    if (classCards.length) {
-      classNode.innerHTML = `<h2>Pupils and students per class</h2><p class="dash-sub">${esc(scopeText())} · ${classCards.length} ${classCards.length === 1 ? 'class' : 'classes'}</p>` +
-        classCards.map((item) => {
+    if (groupedCards.length) {
+      classNode.innerHTML = `<h2>Pupils and students per class</h2><p class="dash-sub">${esc(scopeText())} · ${groupedCards.length} ${groupedCards.length === 1 ? 'class' : 'classes'}</p>` +
+        groupedCards.map((item) => {
           const t = Number(item.total) || 0, f = Number(item.female) || 0, m = Number(item.male) || 0;
           const secondary = isSec(item.classKey);
           const word = t === 1 ? (secondary ? 'student' : 'pupil') : (secondary ? 'students' : 'pupils');
-          return `<div class="dash-class-row"><strong>${esc(studentClassLabel(item.classKey, item.label))}</strong><span>${t} ${word} · ${m} M · ${f} F</span><div class="bar"><i style="width:${Math.max(t ? 4 : 0, Math.round((t / maxTotal) * 100))}%"></i></div></div>`;
+          const main = `<strong>${esc(item.departments ? item.label : studentClassLabel(item.classKey, item.label))}</strong><span>${t} ${word} · ${m} M · ${f} F</span><div class="bar"><i style="width:${Math.max(t ? 4 : 0, Math.round((t / maxTotal) * 100))}%"></i></div>`;
+          if (!item.departments) return `<div class="dash-class-row">${main}</div>`;
+          const breakdown = item.departments.map((dept) => {
+            const dt = Number(dept.total) || 0, df = Number(dept.female) || 0, dm = Number(dept.male) || 0;
+            return `<div class="dash-class-row" style="margin-left:16px;opacity:.85"><strong>${esc(studentClassLabel(dept.classKey, dept.label))}</strong><span>${dt} students · ${dm} M · ${df} F</span></div>`;
+          }).join('');
+          return `<details class="dash-class-group"><summary class="dash-class-row" style="cursor:pointer;list-style:none">${main}</summary>${breakdown}</details>`;
         }).join('');
     } else {
       classNode.innerHTML = '<h2>Pupils and students per class</h2><p class="dash-sub">' + esc(summary?.mode === 'profile' ? 'You are not currently assigned a pupil or student scope.' : (summary?.message || 'No pupils or students are visible in your current scope.')) + '</p>';
