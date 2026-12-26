@@ -1,0 +1,30 @@
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {randomUUID} from 'node:crypto';
+import handler from '../api/staff-registration.js';
+const sql=name=>readFileSync(new URL('../supabase/migrations/'+name+'.sql',import.meta.url),'utf8');
+const submit=sql('20261226110100_registration_queue');
+const review=sql('20261226110000_registration_review');
+assert.deepEqual([...submit.matchAll(/insert into public\.(\w+)/gi)].map(m=>m[1]),['school_staff_registrations','school_registry_audit']);
+assert.match(submit,/gen_salt\('bf',12\)\),'pending'/);
+assert.match(submit,/pg_advisory_xact_lock[\s\S]+STAFF_REGISTRATION_ALREADY_ON_FILE/);
+assert.match(review,/password_hash=v_registration.initial_password_hash/);
+assert.match(review,/registration_reconsidered/);
+assert.match(review,/portfolio.manage/);
+const password=randomUUID();
+const body={fullName:'  Test User ',email:' TEST@EXAMPLE.INVALID ',password,confirmPassword:password,status:'approved',role:'developer'};
+let calls=0, duplicate=false;
+global.fetch=async (_,opts)=>{
+  calls++;
+  const {p_payload:p}=JSON.parse(opts.body);
+  assert.deepEqual(Object.keys(p).sort(),['confirmPassword','email','fullName','password']);
+  assert.equal(p.email,'test@example.invalid');
+  return Response.json(duplicate?{ok:false,code:'STAFF_REGISTRATION_ALREADY_ON_FILE'}:{ok:true,code:'STAFF_REGISTRATION_PENDING',status:'pending',initial_password_hash:'never echo'});
+};
+async function post(input){const res={setHeader(){},end(value){this.body=JSON.parse(value)}};await handler({method:'POST',headers:{},body:input},res);return res;}
+assert.equal((await post({...body,confirmPassword:''})).statusCode,400);
+assert.equal(calls,0);
+assert.deepEqual((await post(body)).body,{ok:true,code:'STAFF_REGISTRATION_PENDING',status:'pending'});
+duplicate=true;
+assert.equal((await post(body)).statusCode,409);
+console.log('Registration queue SQL contract and API checks passed');

@@ -3,10 +3,10 @@
 import { sessionRequest, getSession, registryRequest, uploadSignature, uploadPhoto, profileRequest } from './api-client.js?v=20261209b';
 import { state, resetCache, hasCapability, scopeText } from './state.js?v=20261212-scopefilter';
 import { $, $$, esc, requestId, toast } from './format.js?v=20261212-step1-display';
-import * as pages from './pages.js?v=20261217-total-dock';
+import * as pages from './pages.js?v=20261226-waitlist';
 import { studentClassLabel } from './student-display.js?v=20261212-step1-display';
 
-const titles={dashboard:'Dashboard',students:'Pupils & Students',staff:'Staff',allocations:'Allocations',calendar:'Calendar'};
+const titles={dashboard:'Dashboard',students:'Pupils & Students',staff:'Staff',registrations:'Registrations',allocations:'Allocations',calendar:'Calendar'};
 let pendingAllocationEnd=null;
 let activeProfile=null;
 let profileRequestVersion=0;
@@ -162,18 +162,57 @@ function recoverSsoOnce(){
 }
 
 function showError(error) { const raw=error?.code || error?.message || 'REGISTRY_REQUEST_FAILED'; const friendly={PRIMARY_CLASS_TEACHER_LIMIT:'This Primary class already has two class teachers. Remove one before adding another.',PRIMARY_SUBJECTS_COVERED_BY_CLASS_TEACHER:'Primary classes have no subject teachers — the class teacher(s) cover all subjects automatically.'}; const code=friendly[raw] || raw; toast(code,'error'); if (error?.status===401 && !state.context) lock(); }
-function lock() { state.context=null; activeProfile=null; resetCache(); document.body.classList.remove('nav-open'); $('#sidebarToggle')?.setAttribute('aria-expanded','false'); document.body.classList.add('locked'); $('#registryShell').hidden=true; $('#authGate').hidden=false; setSsoPending('Connecting to Staff Portal…','Connecting to your secure school session.'); const returnLink=$('#ssoReturnLink'); if(returnLink){returnLink.href=`${SSO_PORTAL_ORIGIN}/portal/sign-in`;returnLink.textContent='Sign in to Staff Portal';returnLink.hidden=false;} }
+function lock() { state.context=null; activeProfile=null; resetCache(); configureNav(); document.body.classList.remove('nav-open'); $('#sidebarToggle')?.setAttribute('aria-expanded','false'); document.body.classList.add('locked'); $('#registryShell').hidden=true; $('#authGate').hidden=false; setSsoPending('Connecting to Staff Portal…','Connecting to your secure school session.'); const returnLink=$('#ssoReturnLink'); if(returnLink){returnLink.href=`${SSO_PORTAL_ORIGIN}/portal/sign-in`;returnLink.textContent='Sign in to Staff Portal';returnLink.hidden=false;} }
 function renderHeader({ actor, academicContext }) {
   $('#actorLine').textContent = [actor?.fullName, actor?.designation || 'Staff'].filter(Boolean).join(' · ');
   $('#registryTerm').textContent = academicContext?.session ? `${academicContext.session} · ${academicContext.term || ''}`.trim() : (academicContext?.term || 'Term unavailable');
 }
 
 function applyContext(context) { clearTimeout(window.__wtsSsoPendingTimer); document.documentElement.classList.remove('sso-requested'); state.context=context; document.body.classList.remove('locked'); window.portalIntroEnd?.(); $('#authGate').hidden=true; $('#registryShell').hidden=false; renderHeader(context); $('#scopeNotice').textContent=scopeText(); $('#scopeNotice').hidden=false; configureNav(); }
-function configureNav() { const show=(route,yes)=>{document.querySelectorAll(`[data-route="${route}"]`).forEach((node)=>{node.hidden=!yes;});}; show('dashboard',true); show('students',hasCapability('students.school.read')||hasCapability('students.stage.read')||hasCapability('students.class.read')); show('staff',true); show('allocations',hasCapability('allocations.school.manage')); show('calendar',hasCapability('academic_calendar.manage')); }
+function configureNav() {
+  const show=(route,yes)=>{document.querySelectorAll(`[data-route="${route}"]`).forEach((node)=>{node.hidden=!yes;});};
+  show('dashboard',true);
+  show('students',hasCapability('students.school.read')||hasCapability('students.stage.read')||hasCapability('students.class.read'));
+  show('staff',true);
+  show('allocations',hasCapability('allocations.school.manage'));
+  show('calendar',hasCapability('academic_calendar.manage'));
+  const manageRegistrations=hasCapability('portfolio.manage');
+  show('registrations',manageRegistrations);
+  $('#registrationsPage').hidden=!manageRegistrations;
+  closeRegistrationDialog();
+  pages.clearRegistrationRows();
+  pages.setRegistrationCount(null);
+  if(manageRegistrations) void pages.loadRegistrationCount();
+}
 function defaultRoute(){const visible=[...document.querySelectorAll('.reg-tab[data-route]')].filter((b)=>!b.hidden);return visible[0]?.dataset.route || 'students';}
-async function loadRoute(route,force=false) { if(route==='dashboard') route=defaultRoute(); state.route=route; $$('.registry-page').forEach((page)=>page.classList.toggle('active',page.dataset.page===route)); $$('[data-route]').forEach((button)=>button.classList.toggle('active',button.dataset.route===route)); $('#pageTitle').textContent=titles[route] || 'Central Registry'; if(force) resetCache(); try { if(route==='dashboard') await pages.loadDashboard(); else if(route==='students') await pages.loadStudents(); else if(route==='staff') await pages.loadStaff(); else if(route==='allocations') await pages.loadAllocations(); else if(route==='calendar') await pages.loadCalendar(); } catch(error){showError(error);} }
-async function loadContext() { const context=await getSession(); applyContext(context); await loadRoute(state.route || defaultRoute(),true); }
-async function write(action,payload={}) { try { const result=await registryRequest('write',action,{...payload,requestId:payload.requestId || requestId()}); toast(result.code || 'Saved','success'); resetCache(); await loadContext(); return result; } catch(error){ showError(error); throw error; } }
+async function loadRoute(route,force=false) {
+  if(route==='dashboard' || (route==='registrations' && !hasCapability('portfolio.manage'))) route=defaultRoute();
+  if(state.route==='registrations' && route!=='registrations') { closeRegistrationDialog(); pages.clearRegistrationRows(); }
+  state.route=route;
+  $$('.registry-page').forEach((page)=>page.classList.toggle('active',page.dataset.page===route));
+  $$('[data-route]').forEach((button)=>button.classList.toggle('active',button.dataset.route===route));
+  $('#pageTitle').textContent=titles[route] || 'Central Registry';
+  if(force) resetCache();
+  try {
+    if(route==='dashboard') await pages.loadDashboard();
+    else if(route==='students') await pages.loadStudents();
+    else if(route==='staff') await pages.loadStaff();
+    else if(route==='registrations') await pages.loadRegistrations();
+    else if(route==='allocations') await pages.loadAllocations();
+    else if(route==='calendar') await pages.loadCalendar();
+  } catch(error){if(error.status===401) lock();showError(error);}
+}
+async function loadContext() {
+  let context;
+  try { context=await getSession(); }
+  catch(error) {
+    if(hasCapability('portfolio.manage') && (error.status===401 || error.status===403)) lock();
+    throw error;
+  }
+  applyContext(context);
+  await loadRoute(state.route || defaultRoute(),true);
+}
+async function write(action,payload={}) { try { if(action.startsWith('registration.') && !hasCapability('portfolio.manage')) throw new Error('REGISTRY_CAPABILITY_DENIED'); const result=await registryRequest('write',action,{...payload,requestId:payload.requestId || requestId()}); toast(result.code || 'Saved','success'); resetCache(); await loadContext(); return result; } catch(error){ if(error.status===401) lock(); showError(error); throw error; } }
 async function preparePhoto(file){if(!file||!/^image\/(png|jpeg|webp)$/i.test(file.type)||file.size>8*1024*1024)throw Object.assign(new Error('PHOTO_IMAGE_INVALID'),{code:'PHOTO_IMAGE_INVALID'});const source=await createImageBitmap(file);const size=360;const canvas=document.createElement('canvas');canvas.width=size;canvas.height=size;const context=canvas.getContext('2d');context.fillStyle='#eef3f8';context.fillRect(0,0,size,size);const scale=Math.min(size/source.width,size/source.height);const width=Math.round(source.width*scale);const height=Math.round(source.height*scale);context.drawImage(source,(size-width)/2,(size-height)/2,width,height);source.close?.();const dataUrl=canvas.toDataURL('image/jpeg',.76);if(dataUrl.length>430000)throw Object.assign(new Error('PHOTO_IMAGE_TOO_LARGE'),{code:'PHOTO_IMAGE_TOO_LARGE'});return dataUrl;}
 function lagosToday(){
   return new Intl.DateTimeFormat('sv-SE',{timeZone:'Africa/Lagos'}).format(new Date());
@@ -474,12 +513,104 @@ async function openProfileDialog(targetType,targetId){
 }
 async function handleSignature(file){if(!file)return;const reader=new FileReader();reader.onload=async()=>{try{await uploadSignature(reader.result,requestId());toast('Signature uploaded','success');resetCache();await loadContext();}catch(error){showError(error);}};reader.readAsDataURL(file);}
 async function handleSelfPhoto(file){if(!file)return;try{const photo=await preparePhoto(file);$('#selfPhotoPreview').src=photo;await uploadPhoto('staff',state.context?.actor?.staffId||null,photo,requestId());toast('Profile picture updated','success');resetCache();await loadContext();}catch(error){showError(error);}}
-function reviewRegistration(registration,action){
-  if(action==='under_review'){write('registration.under_review',{registrationId:registration.id}).catch(showError);return;}
-  const dialog=$('#registrationDialog');const form=$('#registrationForm');const body=$('#registrationDialogBody');const error=$('#registrationDialogError');const approval=action==='registration.approve';
-  $('#registrationDialogTitle').textContent=approval?'Approve staff registration':'Reject staff registration';$('#registrationDialogIntro').textContent=`${registration.full_name || 'Staff registration'} · ${registration.email || 'No email'}`;error.textContent='';
-  body.innerHTML=approval?`<label>Staff category<select name="staffCategory" required><option value="teaching">Teaching</option><option value="non_teaching">Non-teaching</option><option value="management">Management</option><option value="contract">Contract</option><option value="casual">Casual</option></select></label><label>Designation<input name="designation" maxlength="160"></label><label>Department<input name="department" maxlength="160"></label><label>School section<input name="schoolSection" maxlength="160"></label>`:`<label class="full">Rejection reason<textarea name="reason" minlength="8" maxlength="500" required></textarea></label>`;
-  form.onsubmit=async(event)=>{event.preventDefault();const values=Object.fromEntries(new FormData(event.currentTarget).entries());try{await write(action,{registrationId:registration.id,...values});dialog.close();}catch(result){error.textContent=result.code || result.message;}};dialog.showModal();
+const registrationReviewCopy={
+  'registration.approve': ['Approve staff registration', 'Approve', 'Registration approved.'],
+  'registration.reject': ['Reject staff registration', 'Reject', 'Registration rejected.'],
+  'registration.under_review': ['Mark registration under review', 'Mark under review', 'Registration marked under review.'],
+  'registration.reconsider': ['Reconsider rejected registration', 'Return to pending', 'Registration returned to pending.'],
+};
+let registrationReview=null;
+
+function closeRegistrationDialog() {
+  registrationReview=null;
+  const dialog=$('#registrationDialog');
+  if(dialog.open) dialog.close();
+  $('#registrationForm').onsubmit=null;
+  $('#registrationDialogIntro').textContent='';
+  $('#registrationDialogBody').replaceChildren();
+  $('#registrationDialogError').textContent='';
+}
+
+function reviewRegistration(registration,action) {
+  if(state.route!=='registrations' || registrationReview || !pages.canReviewRegistration(registration,action)) return;
+  const dialog=$('#registrationDialog');
+  const form=$('#registrationForm');
+  const body=$('#registrationDialogBody');
+  const alert=$('#registrationDialogError');
+  const submit=$('#registrationDialogSubmit');
+  const cancel=$('#registrationDialogCancel');
+  const [title,label,success]=registrationReviewCopy[action] || [];
+  if(!title) return;
+  const context=state.context;
+  const owner=registrationReview={busy:false};
+  const current=()=>registrationReview===owner && context===state.context && state.route==='registrations' && pages.canReviewRegistration(registration,action);
+  const approval=action==='registration.approve';
+  const rejection=action==='registration.reject';
+  $('#registrationDialogTitle').textContent=title;
+  $('#registrationDialogIntro').textContent=`${registration.full_name || 'Staff registration'} · ${registration.email || 'No email'}`;
+  submit.textContent=label;
+  submit.disabled=cancel.disabled=false;
+  alert.textContent='';
+  if(approval) {
+    body.innerHTML=`<label>Staff category<select name="staffCategory" required><option value="">Select category</option><option value="teaching">Teaching</option><option value="non_teaching">Non-teaching</option><option value="management">Management</option><option value="contract">Contract</option><option value="casual">Casual</option></select></label>
+      <label>Designation<input name="designation" maxlength="160" required></label>
+      <label>Department<input name="department" maxlength="160" required></label>
+      <label>School section<input name="schoolSection" maxlength="160" required></label>
+      <label class="full">Duties<textarea name="duties" maxlength="500" rows="3" required></textarea><small class="muted">Assign classes and subjects separately after approval. The applicant signs in with their original registration password.</small></label>`;
+  } else if(rejection) {
+    body.innerHTML='<label class="full">Rejection reason<textarea name="reason" minlength="8" maxlength="500" rows="3" required></textarea></label>';
+  } else {
+    body.innerHTML=action==='registration.reconsider'
+      ? '<p class="full">This returns the application to Pending. Access stays blocked until approval. The applicant will then sign in with their original registration password.</p>'
+      : '<p class="full">This moves the application from Pending to Under review.</p>';
+  }
+  // Reuse the same request ID when retrying an unchanged submission after a network error.
+  let lastValues, reviewRequestId;
+  form.onsubmit=async(event)=>{
+    event.preventDefault();
+    if(!current() || owner.busy) return;
+    const values=Object.fromEntries([...new FormData(form)].map(([key,value])=>[key,value.trim()]));
+    const missing=approval && ['staffCategory','designation','department','schoolSection','duties'].find(key=>!values[key]);
+    if(missing) {
+      alert.textContent='Complete all five fields before approving.';
+      form.elements[missing].focus();
+      return;
+    }
+    if(rejection && values.reason.length<8) {
+      alert.textContent='Enter a rejection reason of at least 8 characters.';
+      form.elements.reason.focus();
+      return;
+    }
+    const signature=JSON.stringify(values);
+    if(signature!==lastValues) { lastValues=signature; reviewRequestId=requestId(); }
+    owner.busy=true;
+    for(const element of form.elements) element.disabled=true;
+    alert.textContent='';
+    let result;
+    try { result=await registryRequest('write',action,{registrationId:registration.id,...values,requestId:reviewRequestId}); }
+    catch(error) {
+      if(!current()) return;
+      if(error.status===401 || error.status===403) {
+        closeRegistrationDialog();
+        pages.clearRegistrationRows();
+        pages.setRegistrationCount(null);
+        await loadContext().catch(showError);
+        return;
+      }
+      owner.busy=false;
+      for(const element of form.elements) element.disabled=false;
+      alert.textContent=error.code || 'Could not save this decision. Try again.';
+      return;
+    }
+    if(context!==state.context || !hasCapability('portfolio.manage')) return;
+    resetCache();
+    toast(result.code==='STAFF_REGISTRATION_ALREADY_APPROVED' ? 'This registration was already approved.' : success,'success');
+    if(registrationReview===owner) closeRegistrationDialog();
+    if(state.route==='registrations') $('#registrationStatus').focus();
+    void pages.loadRegistrationCount();
+    if(state.route==='registrations') await pages.loadRegistrations().catch(showError);
+  };
+  dialog.showModal();
 }
 function endAllocation(item,type){
   const dialog=$('#allocationEndDialog');const form=$('#allocationEndForm');const error=$('#allocationEndError');
@@ -505,6 +636,9 @@ $('#selfProfileForm').addEventListener('submit',async(event)=>{event.preventDefa
 $('#allocationRefresh').addEventListener('click',()=>{pages.invalidate('catalog');pages.invalidate('allocations');pages.loadAllocations().catch(showError);});
 $('#responsibilityClass').addEventListener('change',(event)=>pages.renderSelectedResponsibilities(event.target.value));$('#printClassResponsibilities').addEventListener('click',()=>pages.printResponsibilities('class'));$('#printSubjectResponsibilities').addEventListener('click',()=>pages.printResponsibilities('subjects'));
 $('#staffStatus').addEventListener('change',()=>pages.loadStaff().catch(showError));
+$('#registrationStatus').addEventListener('change',()=>pages.loadRegistrations().catch(showError));
+$('#registrationDialogCancel').addEventListener('click',()=>{if(!registrationReview?.busy) closeRegistrationDialog();});
+$('#registrationDialog').addEventListener('cancel',(event)=>{event.preventDefault();if(!registrationReview?.busy) closeRegistrationDialog();});
 $('#staffRows').addEventListener('click',(event)=>handleStaffAction(event).catch(showError));$('#profileDialogClose').addEventListener('click',closeProfileDialog);$('#profileDialog').addEventListener('cancel',closeProfileDialog);$('#calendarRefresh').addEventListener('click',()=>{pages.invalidate('calendar');pages.loadCalendar().catch(showError);});
 
 // confirmed:$('#transitionConfirm').checked

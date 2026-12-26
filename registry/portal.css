@@ -67,6 +67,25 @@ body:not(.locked) .registry-shell {
 .reg-tab svg { width: 17px; height: 17px; flex: none; }
 .reg-tab:hover { background: var(--mint); color: var(--navy); }
 .reg-tab.active { background: var(--navy); color: #fff; }
+.reg-tab[hidden], .reg-tab-count[hidden], .registry-shell .registry-page[hidden], #registrationTable[hidden] { display: none !important; }
+.reg-tab-count { display: inline-flex; align-items: center; justify-content: center; min-width: 24px; min-height: 22px; padding: 0 6px; border-radius: 999px; background: var(--mint); color: var(--navy); font-size: 11px; font-weight: 700; }
+.registration-filter { justify-content: flex-start; margin-top: 0; }
+#registrationRows td { overflow-wrap: anywhere; }
+#registrationRows .row-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+#registrationRows .row-actions small { flex-basis: 100%; }
+#registrationRows button, #registrationDialog button { min-height: 44px; scroll-margin-bottom: calc(80px + var(--wts-safe-bottom, env(safe-area-inset-bottom, 0px))); }
+body:has(#registrationsPage.active) #toasts { top: 12px; bottom: auto; pointer-events: none; }
+#registrationDialog { bottom: calc(58px + var(--wts-safe-bottom, env(safe-area-inset-bottom, 0px))); max-width: min(540px, 94vw); max-height: calc(100dvh - 106px - var(--wts-safe-bottom, env(safe-area-inset-bottom, 0px))); overflow: auto; overflow-wrap: anywhere; }
+#staffRows .staff-duties { display: block; white-space: pre-wrap; overflow-wrap: anywhere; margin-top: 4px; }
+@media (max-width: 719px) {
+  #registrationTable table, #registrationRows, #registrationRows tr, #registrationRows td { display: block; min-width: 0; width: 100%; }
+  #registrationTable thead { display: none; }
+  #registrationRows tr { padding: 12px 0; border-top: 1px solid var(--line); }
+  #registrationRows td { padding: 4px 8px; border: 0; }
+  #registrationRows td:first-child { font-weight: 700; }
+  #registrationRows td:nth-child(3)::before { content: 'Submitted: '; }
+  #registrationDialogBody { grid-template-columns: minmax(0, 1fr); }
+}
 .reg-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 20px; }
 .reg-toolbar h1 { margin: 0; font-size: clamp(22px, 3.4vw, 28px); font-weight: 700; letter-spacing: -.02em; color: var(--navy); }
 .reg-refresh { display: grid; place-items: center; width: 44px; height: 44px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); color: var(--navy); }

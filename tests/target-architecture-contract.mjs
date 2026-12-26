@@ -7,13 +7,14 @@ const html = await readFile(new URL("index.html", root), "utf8");
 const foundation = await readFile(new URL("supabase/migrations/20260907210000_central_registry_architecture_foundation.sql", root), "utf8").catch(() => "");
 
 assert.deepEqual(contract.primaryNavigation, ["dashboard", "students", "staff", "allocations", "calendar"]);
-assert.ok(!contract.primaryNavigation.includes("registrations"));
+assert.equal(contract.capabilityGatedRoutes.registrations, "portfolio.manage");
 assert.ok(contract.removedRegistrySurfaces.includes("portalAccess"));
 assert.ok(contract.removedRegistrySurfaces.includes("portfolio"));
 assert.doesNotMatch(html, /data-route="portalAccess"|data-page="portalAccess"|data-route="portfolio"|data-page="portfolio"/);
+assert.match(html, /data-route="registrations"[^>]*hidden/);
 assert.match(html, /id="profileDialog"/);
 assert.doesNotMatch(html, /data-view="registration"/);
-assert.doesNotMatch(html, /Registrations/);
+assert.match(html, /Registrations/);
 assert.ok(contract.acceptanceCriteria.length === 20);
 assert.ok(contract.preservation.studentRows === 798);
 if (foundation) {

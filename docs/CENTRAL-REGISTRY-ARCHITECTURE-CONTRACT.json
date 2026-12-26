@@ -8,6 +8,9 @@
     "allocations",
     "calendar"
   ],
+  "capabilityGatedRoutes": {
+    "registrations": "portfolio.manage"
+  },
   "nestedNavigation": {
     "staff": []
   },

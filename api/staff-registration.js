@@ -50,11 +50,6 @@ async function rpc(payload) {
   return response.ok ? result : { ok: false, code: result.code || 'STAFF_REGISTRATION_SERVICE_UNAVAILABLE' };
 }
 
-function statusFor(code) {
-  if (['FULL_NAME_REQUIRED', 'VALID_EMAIL_REQUIRED', 'PHONE_REQUIRED', 'WHATSAPP_NUMBER_INVALID', 'PHOTOGRAPH_INVALID', 'PASSWORD_REQUIREMENTS_NOT_MET'].includes(code)) return 400;
-  return 400;
-}
-
 module.exports = async function staffRegistration(req, res) {
   if (!originAllowed(req)) return send(res, 403, { ok: false, code: 'ORIGIN_NOT_ALLOWED' });
   if (req.method !== 'POST') {
@@ -63,17 +58,14 @@ module.exports = async function staffRegistration(req, res) {
   }
   const input = await readBody(req);
   if (!input || typeof input !== 'object' || Array.isArray(input)) return send(res, 400, { ok: false, code: 'INVALID_REQUEST' });
-  const payload = {
-    fullName: input.fullName,
-    email: input.email,
-    phone: input.phone,
-    whatsappNumber: input.whatsappNumber,
-    address: input.address,
-    emergencyContact: input.emergencyContact,
-    photo: input.photo,
-    password: input.password,
-  };
-  const result = await rpc(payload);
-  if (result?.ok && result.code === 'STAFF_REGISTRATION_SUBMITTED') return send(res, 200, result);
-  return send(res, result?.ok ? 200 : statusFor(result?.code), result);
+  const { fullName, email, password, confirmPassword } = input;
+  const fail = (code, status = 400) => send(res, status, { ok: false, code });
+  if (typeof fullName !== 'string' || fullName.trim().length < 2 || fullName.trim().length > 160) return fail('FULL_NAME_REQUIRED');
+  if (typeof email !== 'string' || email.trim().length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) return fail('VALID_EMAIL_REQUIRED');
+  if (typeof password !== 'string' || Array.from(password).length < 7 || password.length > 512) return fail('PASSWORD_REQUIREMENTS_NOT_MET');
+  if (password !== confirmPassword) return fail('PASSWORD_MISMATCH');
+  const result = await rpc({ fullName: fullName.trim(), email: email.trim().toLowerCase(), password, confirmPassword }).catch(() => null);
+  if (result?.code === 'STAFF_REGISTRATION_ALREADY_ON_FILE') return fail(result.code, 409);
+  if (result?.ok !== true || result.code !== 'STAFF_REGISTRATION_PENDING' || result.status !== 'pending') return fail('STAFF_REGISTRATION_SERVICE_UNAVAILABLE', 503);
+  return send(res, 200, { ok: true, code: result.code, status: 'pending' });
 };

@@ -13,9 +13,9 @@ const migrations = (await readdir(new URL('supabase/migrations/', root))).filter
 const sql = await Promise.all(migrations.map((name) => readFile(new URL(`supabase/migrations/${name}`, root), 'utf8')));
 const allSql = sql.join('\n');
 
-assert.deepEqual([...files.html.matchAll(/data-route="([^"]+)"/g)].map((m) => m[1]).filter((value, index, array) => array.indexOf(value) === index), ['dashboard','students','staff','allocations','calendar']);
-assert.doesNotMatch(files.html, /Staff [Rr]egistrations/);
-assert.doesNotMatch(files.html, /<button[^>]+data-route="registrations"[^>]+class="nav"/);
+assert.deepEqual([...files.html.matchAll(/data-route="([^"]+)"/g)].map((m) => m[1]).filter((value, index, array) => array.indexOf(value) === index), ['dashboard','students','staff','registrations','allocations','calendar']);
+assert.match(files.html, /Staff registration waiting list/);
+assert.match(files.html, /data-route="registrations"[^>]*hidden/);
 assert.doesNotMatch(files.html, /data-route="portalAccess"|data-page="portalAccess"|data-route="portfolio"|data-page="portfolio"/);
 assert.match(files.html, /id="profileDialog"/);
 assert.match(files.session, /school_registry_login_v2/);

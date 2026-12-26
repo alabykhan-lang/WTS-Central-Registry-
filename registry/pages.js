@@ -427,6 +427,12 @@ export async function loadStaff() {
     wrap.className = 'person-cell';
     const names = document.createElement('div');
     names.innerHTML = `<strong>${esc(staff.full_name)}</strong><small>${esc(staff.staff_number || '')}</small>`;
+    if (staff.duties) {
+      const duties = document.createElement('small');
+      duties.className = 'staff-duties';
+      duties.textContent = `Duties: ${staff.duties}`;
+      names.append(duties);
+    }
     wrap.append(avatar(staff.photo, staff.full_name), names);
     person.append(wrap);
     node.append(person);
@@ -455,36 +461,125 @@ export async function loadStaff() {
   }
 }
 
-export async function loadRegistrations() {
-  const data = await read('registrations', { status: $('#registrationStatus')?.value || 'pending' }).catch((error) => ({ ok: false, error }));
-  const target = clear('#registrationRows');
-  const emptyNode = $('#registrationEmpty');
-  if (!data?.registrations?.length) {
-    emptyNode?.removeAttribute('hidden');
-    empty(target, 'No registrations found.');
-    return;
+const registrationStatuses = new Map([
+  ['pending', 'Pending'], ['under_review', 'Under review'], ['approved', 'Approved'], ['rejected', 'Rejected'],
+]);
+let registrationListRequest = 0;
+let registrationCountRequest = 0;
+
+export function setRegistrationCount(count) {
+  const badge = $('#registrationNavCount');
+  const tab = badge?.closest('button');
+  if (!badge || !tab) return;
+  badge.textContent = count ?? '';
+  badge.hidden = count == null;
+  if (count == null) tab.removeAttribute('aria-label');
+  else tab.setAttribute('aria-label', `Registrations (${count} awaiting review)`);
+}
+
+export function clearRegistrationRows() {
+  ++registrationListRequest;
+  $('#registrationRows')?.replaceChildren();
+  const table = $('#registrationTable');
+  const message = $('#registrationEmpty');
+  if (table) table.hidden = true;
+  if (message) { message.textContent = ''; message.hidden = true; }
+  $('#registrationResults')?.setAttribute('aria-busy', 'false');
+}
+
+async function readRegistrationStatus(status) {
+  // Keep applicant data out of the general route cache.
+  const data = await registryRequest('read', 'registrations', { status });
+  if (!Array.isArray(data?.registrations)) throw new Error('REGISTRATION_LIST_INVALID');
+  return data.registrations.filter((item) => item?.registration_status === status && typeof item.id === 'string' && item.id);
+}
+
+export async function loadRegistrationCount() {
+  const request = ++registrationCountRequest;
+  const context = state.context;
+  if (!hasCapability('portfolio.manage')) { setRegistrationCount(null); return; }
+  const current = () => request === registrationCountRequest && context === state.context && hasCapability('portfolio.manage');
+  try {
+    const [pending, underReview] = await Promise.all(['pending', 'under_review'].map(readRegistrationStatus));
+    if (current()) setRegistrationCount(new Set([...pending, ...underReview].map((item) => item.id)).size);
+  } catch {
+    if (current()) setRegistrationCount(null);
   }
-  emptyNode?.setAttribute('hidden', 'hidden');
-  data.registrations.forEach((item) => {
-    const actions = [];
-    if (hasCapability('staff.school.read') && ['pending', 'under_review'].includes(item.registration_status)) {
-      
+}
+
+export function canReviewRegistration(item, action) {
+  if (!hasCapability('portfolio.manage') || typeof item?.id !== 'string' || !item.id) return false;
+  const status = item.registration_status;
+  if (action === 'registration.under_review') return status === 'pending';
+  if (action === 'registration.reconsider') return status === 'rejected';
+  return ['registration.approve', 'registration.reject'].includes(action) && ['pending', 'under_review'].includes(status);
+}
+
+function renderRegistrationRow(item) {
+  const tr = document.createElement('tr');
+  const status = document.createElement('span');
+  status.className = 'badge ' + (item.registration_status === 'approved' ? 'active' : 'archived');
+  status.textContent = registrationStatuses.get(item.registration_status);
+  for (const value of [item.full_name || 'Name not supplied', item.email || 'No email', formatDate(item.submitted_at), status]) {
+    tr.insertCell().append(value);
+  }
+  const actions = document.createElement('div');
+  actions.className = 'row-actions';
+  if (item.registration_status === 'rejected' && item.rejection_reason) {
+    const reason = document.createElement('small');
+    reason.textContent = `Reason: ${item.rejection_reason}`;
+    actions.append(reason);
+  }
+  for (const [action, label] of [
+    ['registration.under_review', 'Mark under review'],
+    ['registration.approve', 'Approve'],
+    ['registration.reject', 'Reject'], ['registration.reconsider', 'Reconsider'],
+  ]) {
+    if (!canReviewRegistration(item, action)) continue;
+    const button = document.createElement('button');
+    button.className = action === 'registration.approve' ? 'primary' : 'ghost';
+    button.type = 'button';
+    button.textContent = label;
+    button.onclick = () => window.RegistryApp.reviewRegistration(item, action);
+    actions.append(button);
+  }
+  tr.insertCell().append(actions);
+  return tr;
+}
+
+export async function loadRegistrations() {
+  clearRegistrationRows();
+  if (!hasCapability('portfolio.manage') || state.route !== 'registrations') return;
+  const request = registrationListRequest;
+  const context = state.context;
+  const current = () => request === registrationListRequest && context === state.context && state.route === 'registrations' && hasCapability('portfolio.manage');
+  const selected = $('#registrationStatus').value;
+  const status = registrationStatuses.has(selected) ? selected : 'pending';
+  const results = $('#registrationResults');
+  const message = $('#registrationEmpty');
+  results.setAttribute('aria-busy', 'true');
+  empty(message, 'Loading registrations…');
+  try {
+    const items = await readRegistrationStatus(status);
+    if (!current()) return;
+    if (!items.length) {
+      empty(message, `No ${registrationStatuses.get(status).toLowerCase()} registrations.`);
+      return;
     }
-    if (hasCapability('portfolio.manage') && ['pending', 'under_review'].includes(item.registration_status)) {
-      const approve = document.createElement('button');
-      approve.className = 'primary';
-      approve.type = 'button';
-      approve.textContent = 'Approve';
-      approve.onclick = () => window.RegistryApp.reviewRegistration(item, 'registration.approve');
-      const reject = document.createElement('button');
-      reject.className = 'ghost';
-      reject.type = 'button';
-      reject.textContent = 'Reject';
-      reject.onclick = () => window.RegistryApp.reviewRegistration(item, 'registration.reject');
-      actions.push(approve, reject);
+    message.hidden = true;
+    $('#registrationRows').append(...items.map(renderRegistrationRow));
+    $('#registrationTable').hidden = false;
+  } catch (error) {
+    if (!current()) return;
+    if (error.status === 401 || error.status === 403) {
+      ++registrationCountRequest;
+      setRegistrationCount(null);
     }
-    target?.append(row(item.full_name, `${item.email || 'No email'} · ${item.registration_status}${item.submitted_at ? ` · ${formatDate(item.submitted_at)}` : ''}`, actions));
-  });
+    empty(message, 'Could not load registrations. Select Refresh to try again.');
+    throw error;
+  } finally {
+    if (current()) results.setAttribute('aria-busy', 'false');
+  }
 }
 
 export async function loadAllocations() {

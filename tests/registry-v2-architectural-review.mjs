@@ -15,7 +15,9 @@ const migrationSources = await Promise.all(migrationNames.map((name) => read(`su
 const allSql = migrationSources.join('\n');
 const v2Sql = migrationSources.filter((_, index) => migrationNames[index].startsWith('20260907')).join('\n');
 
-const primaryRoutes = [...html.matchAll(/<button class="nav(?: active)?" data-route="([^"]+)"/g)].map((match) => match[1]);
+const primaryRoutes = [...html.matchAll(/<button[^>]*class="reg-tab(?: active)?"[^>]*data-route="([^"]+)"[^>]*>/g)]
+  .filter((match) => !/\bhidden\b/.test(match[0]))
+  .map((match) => match[1]);
 assert.deepEqual(primaryRoutes, contract.primaryNavigation);
 assert.equal(contract.acceptanceCriteria.length, 20);
 
