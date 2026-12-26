@@ -91,6 +91,19 @@ module.exports = async function accountRecovery(req, res) {
     return send(res, status, safe);
   }
 
+  // Owner-ordered reset: registered email + new password alone (approved/active only in RPC).
+  if (action === 'email_reset') {
+    const email = typeof (input.email || input.login) === 'string' ? String(input.email || input.login).trim().toLowerCase().slice(0, 254) : '';
+    const password = typeof input.password === 'string' ? input.password : '';
+    const confirmPassword = typeof input.confirmPassword === 'string' ? input.confirmPassword : '';
+    if (!email || !password || password !== confirmPassword || password.length < 7 || Buffer.byteLength(password) > 72) {
+      return send(res, 400, { ok: false, code: 'PASSWORD_CONFIRMATION_REQUIRED' });
+    }
+    const result = await serviceRpc('school_identity_password_reset_by_staff_record', { p_login: email, p_contact: email, p_new_password: password });
+    if (result?.code === 'RECOVERY_SERVICE_NOT_CONFIGURED') return send(res, 503, result);
+    return send(res, 200, { ok: true, code: 'PASSWORD_RESET_ACCEPTED' });
+  }
+
   if (action === 'complete') {
     const token = typeof input.token === 'string' ? input.token.trim().slice(0, 512) : '';
     const password = typeof input.password === 'string' ? input.password : '';
