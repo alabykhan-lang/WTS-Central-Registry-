@@ -62,7 +62,7 @@ begin
   end if;
   execute d;
 
-  d:=pg_get_functiondef('public.school_registry_profile_session_api(uuid,text,text,text,uuid,text,text,text,uuid,uuid)'::regprocedure);
+  d:=pg_get_functiondef('public.school_registry_profile_session_api_legacy(uuid,text,text,text,uuid,text,text,text,uuid,uuid)'::regprocedure);
   if strpos(d,$q$'full_name', v_staff.full_name,$q$)=0 then raise exception 'profile read drift'; end if;
   execute replace(d,$q$'full_name', v_staff.full_name,$q$,$q$'title', v_staff.title,
           'full_name', v_staff.full_name,$q$);
