@@ -520,7 +520,7 @@ function renderRegistrationRow(item) {
   const status = document.createElement('span');
   status.className = 'badge ' + (item.registration_status === 'approved' ? 'active' : 'archived');
   status.textContent = registrationStatuses.get(item.registration_status);
-  for (const value of [item.full_name || 'Name not supplied', item.email || 'No email', formatDate(item.submitted_at), status]) {
+  for (const value of [[item.title, item.full_name].filter(Boolean).join(' ') || 'Name not supplied', item.email || 'No email', formatDate(item.submitted_at), status]) {
     tr.insertCell().append(value);
   }
   const actions = document.createElement('div');

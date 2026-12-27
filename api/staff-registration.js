@@ -58,13 +58,14 @@ module.exports = async function staffRegistration(req, res) {
   }
   const input = await readBody(req);
   if (!input || typeof input !== 'object' || Array.isArray(input)) return send(res, 400, { ok: false, code: 'INVALID_REQUEST' });
-  const { fullName, email, password, confirmPassword } = input;
+  const { title, fullName, email, password, confirmPassword } = input;
   const fail = (code, status = 400) => send(res, status, { ok: false, code });
+  if (!['Miss', 'Mrs', 'Mr'].includes(title)) return fail('TITLE_REQUIRED');
   if (typeof fullName !== 'string' || fullName.trim().length < 2 || fullName.trim().length > 160) return fail('FULL_NAME_REQUIRED');
   if (typeof email !== 'string' || email.trim().length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) return fail('VALID_EMAIL_REQUIRED');
   if (typeof password !== 'string' || Array.from(password).length < 7 || password.length > 512) return fail('PASSWORD_REQUIREMENTS_NOT_MET');
   if (password !== confirmPassword) return fail('PASSWORD_MISMATCH');
-  const result = await rpc({ fullName: fullName.trim(), email: email.trim().toLowerCase(), password, confirmPassword }).catch(() => null);
+  const result = await rpc({ title, fullName: fullName.trim(), email: email.trim().toLowerCase(), password, confirmPassword }).catch(() => null);
   if (result?.code === 'STAFF_REGISTRATION_ALREADY_ON_FILE') return fail(result.code, 409);
   if (result?.ok !== true || result.code !== 'STAFF_REGISTRATION_PENDING' || result.status !== 'pending') return fail('STAFF_REGISTRATION_SERVICE_UNAVAILABLE', 503);
   return send(res, 200, { ok: true, code: result.code, status: 'pending' });

@@ -11,17 +11,24 @@ assert.match(submit,/pg_advisory_xact_lock[\s\S]+STAFF_REGISTRATION_ALREADY_ON_F
 assert.match(review,/password_hash=v_registration.initial_password_hash/);
 assert.match(review,/registration_reconsidered/);
 assert.match(review,/portfolio.manage/);
+const titleSql=sql('20261227100000_registration_title');
+assert.match(titleSql,/title in \('Miss','Mrs','Mr'\)/);
+assert.match(titleSql,/TITLE_REQUIRED/);
+assert.match(titleSql,/insert into public.school_staff_registrations\(title,full_name/);
+assert.match(titleSql,/v_registration.title,v_registration.full_name/);
 const password=randomUUID();
-const body={fullName:'  Test User ',email:' TEST@EXAMPLE.INVALID ',password,confirmPassword:password,status:'approved',role:'developer'};
+const body={title:'Mrs',fullName:'  Test User ',email:' TEST@EXAMPLE.INVALID ',password,confirmPassword:password,status:'approved',role:'developer'};
 let calls=0, duplicate=false;
 global.fetch=async (_,opts)=>{
   calls++;
   const {p_payload:p}=JSON.parse(opts.body);
-  assert.deepEqual(Object.keys(p).sort(),['confirmPassword','email','fullName','password']);
+  assert.deepEqual(Object.keys(p).sort(),['confirmPassword','email','fullName','password','title']);
+  assert.equal(p.title,'Mrs');
   assert.equal(p.email,'test@example.invalid');
   return Response.json(duplicate?{ok:false,code:'STAFF_REGISTRATION_ALREADY_ON_FILE'}:{ok:true,code:'STAFF_REGISTRATION_PENDING',status:'pending',initial_password_hash:'never echo'});
 };
 async function post(input){const res={setHeader(){},end(value){this.body=JSON.parse(value)}};await handler({method:'POST',headers:{},body:input},res);return res;}
+assert.equal((await post({...body,title:'Dr'})).statusCode,400);
 assert.equal((await post({...body,confirmPassword:''})).statusCode,400);
 assert.equal(calls,0);
 assert.deepEqual((await post(body)).body,{ok:true,code:'STAFF_REGISTRATION_PENDING',status:'pending'});
