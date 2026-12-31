@@ -6,7 +6,7 @@ function trustedPortalOrigin(value) {
   try {
     const parsed=new URL(String(value || defaultPortalOrigin));
     const host=parsed.hostname.toLowerCase();
-    const approved=parsed.protocol === "https:" && (host === "portal.waytosuccessschools.com" || host === "wts-school-platform.vercel.app" || /^wts-school-platform-[a-z0-9-]+\.vercel\.app$/.test(host));
+    const approved=parsed.protocol === "https:" && (host === "portal.waytosuccessschools.com" || host === "waytosuccessschools.vercel.app" || host === "wts-school-platform.vercel.app" || /^wts-school-platform-[a-z0-9-]+\.vercel\.app$/.test(host));
     return approved ? parsed.origin : defaultPortalOrigin;
   } catch { return defaultPortalOrigin; }
 }

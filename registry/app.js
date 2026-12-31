@@ -28,7 +28,7 @@ function trustedPortalOrigin(value){
   try{
     const parsed=new URL(String(value || DEFAULT_SSO_PORTAL_ORIGIN));
     const host=parsed.hostname.toLowerCase();
-    const approved=parsed.protocol==='https:' && (host==='portal.waytosuccessschools.com' || host==='wts-school-platform.vercel.app' || /^wts-school-platform-[a-z0-9-]+\.vercel\.app$/.test(host));
+    const approved=parsed.protocol==='https:' && (host==='portal.waytosuccessschools.com' || host==='waytosuccessschools.vercel.app' || host==='wts-school-platform.vercel.app' || /^wts-school-platform-[a-z0-9-]+\.vercel\.app$/.test(host));
     return approved?parsed.origin:DEFAULT_SSO_PORTAL_ORIGIN;
   }catch{return DEFAULT_SSO_PORTAL_ORIGIN;}
 }

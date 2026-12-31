@@ -174,7 +174,7 @@ module.exports = async function registrySession(req, res) {
     const nonce = crypto.randomBytes(24).toString('base64url');
     const challenge = crypto.createHash('sha256').update(verifier).digest('base64url');
     const portalOriginInput = typeof input.portal_origin === 'string' ? input.portal_origin : '';
-    const portalOrigin = /^https:\/\/(?:portal\.waytosuccessschools\.com|wts-school-platform(?:-[a-z0-9-]+)?\.vercel\.app)$/.test(portalOriginInput)
+    const portalOrigin = /^https:\/\/(?:portal\.waytosuccessschools\.com|waytosuccessschools\.vercel\.app|wts-school-platform(?:-[a-z0-9-]+)?\.vercel\.app)$/.test(portalOriginInput)
       ? portalOriginInput
       : 'https://wts-school-platform.vercel.app';
     const authorize = new URL('/api/sso/authorize', portalOrigin);

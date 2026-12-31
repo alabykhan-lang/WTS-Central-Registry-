@@ -186,3 +186,8 @@ body:not(.locked) {
 body,body:not(.locked){padding-bottom:calc(var(--wts-safe-bottom) + 24px) !important}
 .registry-sidebar{padding-bottom:32px !important}
 @media(max-width:760px){.registry-sidebar{padding-bottom:32px !important}.registry-module-nav{bottom:var(--wts-safe-bottom)}}
+/* Staff Dashboard header route: compact, never crowds brand/term/sign-out. */
+.reg-header-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:flex-end;min-width:0}
+.wts-back-staff{flex:none}
+@media(max-width:600px){.wts-back-staff{font-size:.72rem !important;padding:6px 10px !important}.reg-term{display:none}}
+@media print{.reg-header-actions,.wts-back-staff,.wts-module-dock{display:none !important}body,body:not(.locked){padding-bottom:0 !important}}
