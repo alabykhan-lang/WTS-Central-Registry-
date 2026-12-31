@@ -180,3 +180,9 @@ body:not(.locked) {
   .wts-status-strip, .wts-global-portal-nav, .registry-module-nav { display: none !important; }
   body { padding: 0 !important; }
 }
+
+/* Global module dock removed: professional header route back to Staff Dashboard. */
+.wts-module-dock,.wts-global-portal-nav{display:none !important}
+body,body:not(.locked){padding-bottom:calc(var(--wts-safe-bottom) + 24px) !important}
+.registry-sidebar{padding-bottom:32px !important}
+@media(max-width:760px){.registry-sidebar{padding-bottom:32px !important}.registry-module-nav{bottom:var(--wts-safe-bottom)}}
